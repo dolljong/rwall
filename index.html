@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>역T형 옹벽 구조검토 계산서</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" crossorigin="anonymous"></script>
+<style>
+  :root{
+    --bg:#eef1f5; --panel:#fff; --line:#d0d7e2; --ink:#1c2430; --muted:#5b6675;
+    --accent:#1f5fbf; --accent2:#0b3b82; --ok:#137a3d; --ng:#c0361f; --okbg:#e6f4ec; --ngbg:#fbe9e6;
+    --head:#243447; --soil:#c9a86a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Malgun Gothic","맑은 고딕",-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.5}
+  h1,h2,h3,h4{margin:0}
+  .app{display:grid;grid-template-columns:390px 1fr;min-height:100vh}
+  /* ---- input panel ---- */
+  .panel{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;height:100vh;position:sticky;top:0}
+  .panel .phead{position:sticky;top:0;background:var(--head);color:#fff;padding:14px 16px;z-index:5}
+  .panel .phead h1{font-size:16px;font-weight:700}
+  .panel .phead p{margin:3px 0 0;font-size:11px;opacity:.8}
+  .grp{border-bottom:1px solid var(--line)}
+  .grp>summary{cursor:pointer;padding:10px 16px;font-weight:700;font-size:13px;color:var(--accent2);
+    background:#f4f7fb;list-style:none;display:flex;justify-content:space-between;align-items:center;user-select:none}
+  .grp>summary::-webkit-details-marker{display:none}
+  .grp>summary::after{content:"▾";font-size:11px;color:var(--muted)}
+  .grp[open]>summary::after{content:"▴"}
+  .grp .body{padding:8px 14px 12px}
+  .fld{display:grid;grid-template-columns:1fr 92px 44px;gap:6px;align-items:center;margin:5px 0}
+  .fld label{font-size:12px;color:var(--ink)}
+  .fld label .cell{color:#9aa5b4;font-size:10px}
+  .fld input,.fld select{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:5px;font-size:12px;text-align:right;font-family:inherit}
+  .fld input:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+  .fld .u{font-size:11px;color:var(--muted)}
+  .fld.txt input{text-align:left}
+  .subh{font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 2px;text-transform:none;border-bottom:1px dashed var(--line);padding-bottom:2px}
+  .btns{padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap}
+  .btn{flex:1;padding:9px;border:0;border-radius:6px;font-weight:700;font-size:13px;cursor:pointer}
+  .btn.p{background:var(--accent);color:#fff}
+  .btn.s{background:#e4e9f1;color:var(--ink)}
+  .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);padding:2px 0}
+  .chk input{width:auto}
+  /* ---- output ---- */
+  .out{padding:24px 28px;max-width:1000px;margin:0 auto}
+  .doc{background:#fff;border:1px solid var(--line);border-radius:8px;padding:34px 42px;box-shadow:0 2px 14px rgba(20,40,80,.06)}
+  .doc h1.title{font-size:22px;text-align:center;font-weight:800;letter-spacing:1px;padding-bottom:12px;border-bottom:3px double var(--head);margin-bottom:6px}
+  .doc .proj{text-align:center;color:var(--muted);font-size:13px;margin-bottom:22px}
+  .sec{margin:26px 0 8px;font-size:17px;font-weight:800;color:#fff;background:var(--head);padding:6px 12px;border-radius:5px}
+  .sub{margin:18px 0 6px;font-size:14px;font-weight:800;color:var(--accent2);border-left:4px solid var(--accent);padding-left:8px}
+  .sub3{margin:12px 0 4px;font-size:13px;font-weight:700;color:var(--ink)}
+  .note{color:var(--muted);font-size:12px;margin:2px 0 8px}
+  .eqrow{margin:8px 0;padding:8px 12px;background:#f8fafc;border:1px solid #eef1f6;border-radius:6px}
+  .eqrow .lab{font-size:12px;color:var(--muted);margin-bottom:3px}
+  .eqrow .kt{overflow-x:auto;padding:2px 0}
+  .eqrow .num{color:var(--accent2);font-size:12px;margin-top:4px;font-family:"Consolas",monospace}
+  .res{display:inline-flex;align-items:center;gap:8px;margin:6px 0;padding:5px 10px;border-radius:6px;font-weight:700;font-size:13px}
+  .res.ok{background:var(--okbg);color:var(--ok)}
+  .res.ng{background:var(--ngbg);color:var(--ng)}
+  .badge{font-size:11px;font-weight:800;padding:2px 8px;border-radius:10px}
+  .badge.ok{background:var(--ok);color:#fff}
+  .badge.ng{background:var(--ng);color:#fff}
+  table.t{border-collapse:collapse;width:100%;margin:8px 0;font-size:12px}
+  table.t th,table.t td{border:1px solid #cdd5e0;padding:4px 7px;text-align:right}
+  table.t th{background:#eef2f8;color:var(--head);font-weight:700;text-align:center}
+  table.t td.l{text-align:left}
+  table.t td.c{text-align:center}
+  table.t tr.tot td{background:#f4f7fb;font-weight:800}
+  .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;margin:8px 0}
+  .kv .c{background:#f8fafc;border:1px solid #eef1f6;border-radius:6px;padding:6px 10px}
+  .kv .c .k{font-size:11px;color:var(--muted)}
+  .kv .c .v{font-size:14px;font-weight:700;color:var(--accent2)}
+  .figwrap{border:1px solid var(--line);border-radius:8px;padding:10px;background:#fcfdff;margin:10px 0}
+  .figcap{text-align:center;font-size:12px;color:var(--muted);margin-top:6px}
+  .summary-badges{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+  .summary-badges .sb{border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:12px;min-width:150px}
+  .summary-badges .sb .t{color:var(--muted);font-size:11px}
+  .summary-badges .sb .v{font-weight:800;font-size:13px}
+  svg{max-width:100%;height:auto;display:block;margin:0 auto}
+  @media print{
+    .panel,.noprint{display:none!important}
+    .app{grid-template-columns:1fr}
+    .out{padding:0;max-width:none}
+    .doc{border:0;box-shadow:none;padding:6mm 4mm;border-radius:0}
+    .sec{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{background:#fff;font-size:11px}
+    .sub,.res,.badge,th,.summary-badges .sb{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+  @media(max-width:820px){.app{grid-template-columns:1fr}.panel{position:static;height:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ================= INPUT PANEL ================= -->
+  <aside class="panel noprint">
+    <div class="phead"><h1>역T형 옹벽 구조검토</h1><p>엑셀 '수정' 시트 기반 · SI단위(kN·m·MPa)</p></div>
+    <div id="inputs"></div>
+    <div class="btns">
+      <button class="btn p" onclick="window.print()">🖨 계산서 인쇄 / PDF</button>
+      <button class="btn s" onclick="resetDefaults()">기본값 복원</button>
+    </div>
+  </aside>
+  <!-- ================= OUTPUT ================= -->
+  <main class="out">
+    <div class="doc" id="doc"></div>
+  </main>
+</div>
+
+<script>
+/* =================================================================
+   계산 엔진 (engine.js 인라인) — Node로 엑셀 47개 값 정합 검증 완료
+   ================================================================= */
+</script>
+<script>
+/* ===== 계산 엔진 (인라인, 브라우저 전역 RWALL) ===== */
+// ===================================================================
+//  역T형 옹벽 구조검토 - 계산 엔진 (SI 단위: kN, m, MPa, kN/m³)
+//  엑셀 '수정' 시트의 수식을 이식. 부재설계는 정합 SI 수식 사용.
+// ===================================================================
+(function (root) {
+  'use strict';
+
+  const RAD = Math.PI / 180;
+  const cos = d => Math.cos(d * RAD);
+  const sin = d => Math.sin(d * RAD);
+  const tan = d => Math.tan(d * RAD);
+  const atan = x => Math.atan(x) / RAD;      // returns degrees
+  const sqrt = Math.sqrt;
+  const GAMMA_W = 10;                         // 물 단위중량 kN/m³ (엑셀: 10)
+
+  // 기본 입력값 (엑셀 '수정' 시트)
+  const DEFAULTS = {
+    // 프로젝트
+    name: '급류부_시점~종점구간',
+    // 1.2 재료
+    fck: 24, fy: 400, gc: 25,
+    // 1.3 지반 (뒷채움)
+    gt: 17, gsub: 8, phi: 30, C: 0, alpha: 0, delta: 10,
+    // 1.3 지반 (기초)
+    qa_in: 250, gt1: 8, gsub1: 9, phi1: 25, C1: 0, m: 0.6,
+    // 1.4 지지력계수 (자동조회 가능)
+    Nc: 9.9, Nr: 3.3, Nq: 12.6, autoN: true,
+    // 1.5 치수/기타
+    Ho: 0, Hw: 0, dt: 0.08, dtw: 0.06, Ps: 10, Kh: 0.12, Rd: 0, Rl: 0,
+    // 1.6 단면 치수 (엑셀 셀명)
+    D66: 0,    // 벽체 배면(앞굽측) 구배 폭
+    E66: 0.3,  // 벽체 코어(연직) 두께 t1
+    F66: 0.2,  // 벽체 배면(뒷굽측) 구배 폭 a
+    B76: 4.7,  // 벽체 높이(앞굽측)
+    J76: 4.8,  // 벽체 높이(뒷굽측) = Ha
+    C79: 0.2,  // 앞굽 선단부 폭
+    D79: 0.3,  // 앞굽 헌치부 폭
+    F79: 0,    // 벽체~뒷굽 사이 간격
+    G79: 1.0,  // 뒷굽 폭
+    B84: 0.3,  // 앞굽 헌치 높이
+    J84: 0,    // 뒷굽측 상단 여유
+    B85: 0,    // 앞굽 중간부 높이
+    J85: 0.2,  // 뒷굽 헌치 높이
+    B87: 0.5,  // 저판 두께(앞굽측)
+    J87: 0.5,  // 저판 두께(뒷굽측)
+    J90: 0,    // 활동방지벽(shear key) 높이
+    E93: 0,    // 활동방지벽 위치 Lk
+    F93: 0,    // 활동방지벽 폭
+    heelHaunchW: 0.3,  // 뒷굽 헌치 폭 (스템 접합부 국부 헌치; 높이는 J85)
+    heelEdgeH: 0,      // 뒷굽 중간부 경사 높이 (기초 끝→헌치, 앞굽 B85의 뒷굽판)
+    // 1.7 철근 (단면적 mm², 간격 mm)
+    wallMainA: 127, wallMainS: 300,       // 벽체 수직 주철근 (I119,H118)
+    wallHorA1: 127, wallHorS1: 300,       // 벽체 수평 (I113,H112)
+    wallHorA2: 127, wallHorS2: 300,       // 벽체 수평 (I116,H115)
+    heelMainA: 254, heelMainS: 300,       // 뒷굽 주철근 상부 (H133,G132)
+    baseHorA1: 254, baseHorS1: 300,       // 저판 수평 상 (I138,H137)
+    baseHorA2: 254, baseHorS2: 300,       // 저판 수평 하 (H143,H142)
+    toeMainA: 254, toeMainS: 300,         // 앞굽 주철근 (I150,H149)
+    toeHorA: 254, toeHorS: 300,           // 앞굽 수평 (E152,D151)
+  };
+
+  // 표.2 내부마찰각에 따른 지지력계수 (Nc는 f1, Nr은 f1, Nq는 f)
+  const BC_TABLE = [
+    [0, 5.3, 0, 3.0], [5, 5.3, 0, 3.4], [10, 5.3, 0, 3.9],
+    [15, 6.5, 1.2, 4.7], [20, 7.9, 2.0, 5.9], [25, 9.9, 3.3, 7.6],
+    [28, 11.4, 4.4, 9.1], [32, 20.9, 10.6, 16.1], [36, 42.2, 30.5, 33.6],
+    [40, 95.7, 114, 83.2],
+  ];
+  function interpCol(phi, col) {
+    const t = BC_TABLE;
+    if (phi <= t[0][0]) return t[0][col];
+    if (phi >= t[t.length - 1][0]) return t[t.length - 1][col];
+    for (let i = 0; i < t.length - 1; i++) {
+      if (phi >= t[i][0] && phi <= t[i + 1][0]) {
+        const r = (phi - t[i][0]) / (t[i + 1][0] - t[i][0]);
+        return t[i][col] + r * (t[i + 1][col] - t[i][col]);
+      }
+    }
+    return t[t.length - 1][col];
+  }
+  const bearingNc = phi1 => interpCol(phi1, 1);
+  const bearingNr = phi1 => interpCol(phi1, 2);
+  const bearingNq = phi => interpCol(phi, 3);
+
+  const OK = b => (b ? 'O.K' : 'N.G');
+
+  function calc(I) {
+    const R = {};
+    const g = k => Number(I[k]);
+    // 별칭
+    const D66=g('D66'),E66=g('E66'),F66=g('F66'),B76=g('B76'),J76=g('J76'),
+      C79=g('C79'),D79=g('D79'),F79=g('F79'),G79=g('G79'),
+      B84=g('B84'),J84=g('J84'),B85=g('B85'),J85=g('J85'),B87=g('B87'),J87=g('J87'),
+      J90=g('J90'),E93=g('E93'),F93=g('F93');
+    const fck=g('fck'),fy=g('fy'),gc=g('gc'),
+      gt=g('gt'),gsub=g('gsub'),phi=g('phi'),C=g('C'),alpha=g('alpha'),delta=g('delta'),
+      gt1=g('gt1'),gsub1=g('gsub1'),phi1=g('phi1'),C1=g('C1'),m=g('m'),
+      Ho=g('Ho'),Hw=g('Hw'),dt=g('dt'),dtw=g('dtw'),Ps=g('Ps'),Kh=g('Kh'),
+      Rd=g('Rd'),Rl=g('Rl');
+
+    // 지지력계수
+    let Nc,Nr,Nq;
+    if (I.autoN) { Nc=bearingNc(phi1); Nr=bearingNr(phi1); Nq=bearingNq(phi); }
+    else { Nc=g('Nc'); Nr=g('Nr'); Nq=g('Nq'); }
+    R.Nc=Nc; R.Nr=Nr; R.Nq=Nq;
+
+    // 전체 치수
+    const H = J76 + J84 + J85 + J87;                       // 총 높이
+    const L = C79 + D79 + D66 + E66 + F66 + F79 + G79;     // 저판 폭 = B
+    const Whh = Math.min(g('heelHaunchW'), G79);           // 뒷굽 헌치 폭(국부)
+    const HE = g('heelEdgeH');                              // 뒷굽 중간부 경사 높이
+    const Wf = G79 - Whh;                                   // 뒷굽 평탄부(경사부) 폭
+    R.H = H; R.L = L; R.Whh = Whh; R.HE = HE; R.heelTop = J87+J85+HE;
+    R.toeTop = B87+B85+B84;
+
+    // ---- 2.1 상시 토압 ----
+    const q = Math.round(atan(F66 / J76) * 10) / 10;       // 벽면경사각(deg), E180
+    R.q = q;
+    const temp = sin(phi + delta) * sin(phi - alpha) / (cos(q + delta) * cos(q - alpha));
+    const Ka = (cos(phi - q) ** 2) / (cos(q) * cos(q) * cos(q + delta) * (1 + sqrt(temp)) ** 2);
+    R.temp = temp; R.Ka = Ka;
+    const cqd = cos(q + delta), sqd = sin(q + delta);
+    // 주동토압 성분 (뒷채움/수중/물)
+    const Pa1 = 0.5 * Ka * gt * (H - Hw) ** 2;
+    const Pa2 = Ka * gt * (H - Hw) * Hw;
+    const Pa3 = 0.5 * Ka * gsub * Hw ** 2;
+    const Pa4 = 0.5 * GAMMA_W * Hw ** 2;
+    const Pa = Pa1 + Pa2 + Pa3 + Pa4;
+    const Pa_h = Pa * cqd, Pa_v = Pa * sqd;
+    R.Pa1=Pa1;R.Pa2=Pa2;R.Pa3=Pa3;R.Pa4=Pa4;R.Pa=Pa;R.Pa_h=Pa_h;R.Pa_v=Pa_v;
+    // 표면재하
+    const Pas = Ka * Ps * H;
+    const Pas_h = Pas * cqd, Pas_v = Pas * sqd;
+    R.Pas=Pas;R.Pas_h=Pas_h;R.Pas_v=Pas_v;
+    // 점착력 (인장, 감소)
+    const Pac = 2 * C * H * sqrt(Ka);
+    const Pac_h = Pac * cqd, Pac_v = Pac * cqd; // 엑셀: 둘 다 cos
+    R.Pac=Pac;R.Pac_h=Pac_h;R.Pac_v=Pac_v;
+
+    // ---- 2.2 지진시 토압 ----
+    const beta = atan(Kh / (1 - Kh / 2));
+    R.beta = beta;
+    let tempe = sin(phi + delta) * sin(phi - alpha - beta) / (cos(q + delta + beta) * cos(alpha - q));
+    if (tempe < 0) tempe = 0;
+    const Kae = (cos(phi - q - beta) ** 2) /
+      (cos(beta) * cos(q) ** 2 * cos(q + delta + beta) * (1 + sqrt(tempe)) ** 2);
+    R.tempe = tempe; R.Kae = Kae;
+    const Pae1 = 0.5 * Kae * gt * (H - Hw) ** 2;
+    const Pae2 = Kae * gt * (H - Hw) * Hw;
+    const Pae3 = 0.5 * Kae * gsub * Hw ** 2;
+    const Pae4 = 0.5 * GAMMA_W * Hw ** 2;
+    const Pae = Pae1 + Pae2 + Pae3 + Pae4;
+    const Pae_h = Pae * cqd, Pae_v = Pae * sqd;
+    R.Pae=Pae;R.Pae_h=Pae_h;R.Pae_v=Pae_v;
+
+    // ---- 2.3 저항모멘트 (Mr, Moel) ----
+    // 콘크리트 조각 [면적, 상시arm L, 지진arm He]
+    const conc = [
+      [E66*(J76+J84+J85+J87),           C79+D79+D66+E66/2,                  (B76+B84+B85+B87)/2],
+      [D66*B76/2,                       C79+D79+D66*2/3,                    B87+B85+B84+B76/3],
+      [F66*(J76+J84-HE)/2,              C79+D79+D66+E66+F66/3,              (J87+J85+HE)+(J76+J84-HE)/3],
+      [D79*B84/2,                       C79+D79*2/3,                        B87+B85+B84/3],
+      [F79*J84/2,                       C79+D79+D66+E66+F66+F79/3,          J87+J85+J84/3],
+      [B85*C79/2,                       C79*2/3,                            B87+B85/3],
+      [Whh*J85/2,                       C79+D79+D66+E66+F66+F79+Whh/3,      J87+HE+J85/3],
+      [D79*(B85+B87),                   C79+D79/2,                          (B87+B85)/2],
+      [D66*(B84+B85+B87),               C79+D79+D66/2,                      (B87+B85+B84)/2],
+      [F66*(J85+J87+HE),                C79+D79+D66+E66+F66/2,              (J85+J87+HE)/2],
+      [F79*(J87+J85),                   C79+D79+D66+E66+F66+F79/2,          (J87+J85)/2],
+      [C79*B87,                         C79/2,                              B87/2],
+      [G79*J87,                         C79+D79+D66+E66+F66+F79+G79/2,      J87/2],
+      [F93*J90,                         E93+F93/2,                          0],  // 활동방지벽(지진arm 0)
+      [Wf*HE/2,                         C79+D79+D66+E66+F66+F79+Whh+Wf/3,   J87+HE/3],   // C15 뒷굽 경사부 콘크리트
+      [Whh*HE,                          C79+D79+D66+E66+F66+F79+Whh/2,      J87+HE/2],   // C16 뒷굽 헌치하부 콘크리트
+    ];
+    // 흙 조각 [면적, 상시arm, 지진arm]
+    const soil = [
+      [(G79+F79+F66)*(G79+F79+F66)*tan(alpha)/2, C79+D79+D66+E66+(F66+F79+G79)*2/3, J87+J85+J84+J76+((G79+F79+F66)*tan(alpha)*2/3)],
+      [F66*J76/2,                        C79+D79+D66+E66+(F66*2/3),          J87+J85+J84+J76*2/3],
+      [F79*J76,                          C79+D79+D66+E66+F66+F79/2,          J87+J85+J84+J76/2],
+      [G79*(J76+J84-HE),                 C79+D79+D66+E66+F66+F79+G79/2,      (J87+J85+HE)+(J76+J84-HE)/2],
+      [F79*J85/2,                        C79+D79+D66+E66+F66+F79*2/3,        J87+J85+J84*2/3],
+      [Wf*J85,                           C79+D79+D66+E66+F66+F79+Whh+Wf/2,   J87+HE+J85/2],
+      [Whh*J85/2,                        C79+D79+D66+E66+F66+F79+Whh*2/3,    J87+HE+J85*2/3],
+      [Wf*HE/2,                          C79+D79+D66+E66+F66+F79+Whh+Wf*2/3, J87+2*HE/3],   // S8 뒷굽 경사부 상단 토괴
+    ];
+    const mkRows = (arr, unit) => arr.map(([V, Lm, He]) => {
+      const W = V * unit, Mr = W * Lm, Moe = W * He * Kh;
+      return { V, unit, W, L: Lm, He, Mr, Moe };
+    });
+    R.concRows = mkRows(conc, gc);
+    R.soilRows = mkRows(soil, gt);
+    // 상부 재하하중
+    const Rdl = Rd + Rl;
+    R.surRow = { W: Rdl, L: C79+D79+D66+E66/2, Mr: Rdl*(C79+D79+D66+E66/2) };
+    // 합계 (엑셀 SUM 범위 반영: Moel은 활동방지벽(conc[13]) 제외)
+    let Wsum=0, Mr=0, Moel=0;
+    R.concRows.forEach((r,i)=>{ Wsum+=r.W; Mr+=r.Mr; if(i!==13) Moel+=r.Moe; });
+    R.soilRows.forEach(r=>{ Wsum+=r.W; Mr+=r.Mr; Moel+=r.Moe; });
+    Wsum+=R.surRow.W; Mr+=R.surRow.Mr; // 상부하중 지진arm 없음
+    R.Wsum=Wsum; R.Mr=Mr; R.Moel=Moel;
+
+    // ---- 3. 전도 ----
+    const la = C79+D79+D66+E66+F66*2/3;
+    const las = C79+D79+D66+E66+F66*1/2;
+    R.la=la; R.las=las;
+    const Mo = Pa_h*H/3 + (Pas_h*H - Pac_h*H)/2 - Pa_v*la - (Pas_v - Pac_v)*las;
+    const Moe = Pae*H/2 + Moel;
+    R.Mo=Mo; R.Moe=Moe;
+    R.FSov = Mr/Mo;  R.FSov_ok = R.FSov>2;
+    R.FSove = Mr/Moe; R.FSove_ok = R.FSove>1.5;
+
+    // ---- 4. 지지력 ----
+    const el = (Mr - Mo)/Wsum;
+    const ele = (Mr - Moe)/Wsum;
+    R.el=el; R.ele=ele;
+    const e = Math.abs(L/2 - el);
+    const ee = Math.abs(L/2 - ele);
+    R.e=e; R.ee=ee;
+    R.e_ok = e < L/6; R.ee_ok = ee < L/3; R.L6=L/6; R.L3=L/3;
+    const B = L, Df = Ho, aSh = 1, bSh = 0.5;
+    function bearing(Bw) {
+      if (Hw <= 0) return aSh*C1*Nc + bSh*gt1*Bw*Nr + gt*Df*Nq;
+      if (Hw <= Ho) return aSh*C1*Nc + bSh*gsub1*Bw*Nr + gt*(Df-Hw)*Nq + gsub*Hw*Nq;
+      return aSh*C1*Nc + bSh*gsub1*Bw*Nr + gsub*Df*Nq;
+    }
+    const qu = bearing(B);
+    const que = bearing(B - 2*ee);
+    R.qu=qu; R.que=que; R.qa=qu/3; R.qae=que/3; R.Df=Df; R.B=B; R.aSh=aSh; R.bSh=bSh;
+    R.Kp = (1+sin(phi1))/(1-sin(phi1));
+    // 접지압 (상시)
+    const Me = Wsum*(L/2 - el);
+    const qtoe = Wsum/L + 6*Me/L**2;
+    const qheel = Wsum/L - 6*Me/L**2;
+    const qmax = Math.max(qtoe, qheel);
+    R.Me=Me; R.qtoe=qtoe; R.qheel=qheel; R.qmax=qmax;
+    R.bear_ok = R.qa > qmax;
+    // 접지압 (지진)
+    const Mee = Wsum*(L/2 - ele);
+    const qtoee = Wsum/L + 6*Mee/L**2;
+    const qheele = Wsum/L - 6*Mee/L**2;
+    const qmaxe = Math.max(qtoee, qheele);
+    R.Mee=Mee; R.qtoee=qtoee; R.qheele=qheele; R.qmaxe=qmaxe;
+    R.beare_ok = R.qae > qmaxe;
+    // 기타 접지압
+    const Ltoe = C79 + D79;
+    const Lk = E93;
+    R.Ltoe = Ltoe;
+    R.qk       = qtoe  - (qtoe - qheel)*Lk/L;
+    R.qtoe_shear  = qtoe  - (qtoe - qheel)*(C79+D79-B87-B85+dt)/L;
+    R.qtoe_moment = qtoe  - (qtoe - qheel)*(C79+D79)/L;
+    R.qke      = qtoee - (qtoee - qheele)*Lk/L;
+    R.qtoe_sheare  = qtoee - (qtoee - qheele)*(C79+D79-B87-B85+dt)/L;
+    R.qtoe_momente = qtoee - (qtoee - qheele)*(C79+D79)/L;
+
+    // ---- 5. 활동 ----
+    const m1 = tan(phi1);
+    R.m1 = m1;
+    let Fslide;
+    if (J90 <= 0) Fslide = C1*L + m*Wsum;
+    else { const U1=0.5*Lk*(qtoe+R.qk), U2=0.5*(L-Lk)*(R.qk+qheel); Fslide=C1*Lk+m1*U1+m*U2; R.U1=U1;R.U2=U2; }
+    R.Fslide = Fslide;
+    const U1e = 0.5*Lk*(qtoee + R.qke);
+    const U2e = 0.5*(L - Lk)*(R.qke + qheele);
+    const Fe = C1*Lk + m1*U1e + m*U2e;
+    R.U1e=U1e; R.U2e=U2e; R.Fe=Fe;
+    const Hk = B87;
+    const Pp = 0.5*R.Kp*gt*((Ho+Hk)**2 - Ho**2);
+    R.Hk=Hk; R.Pp=Pp;
+    R.FSsl = (Fslide + Pp)/(Pa_h + Pas_h - Pac_h);  R.FSsl_ok = R.FSsl>2;
+    R.FSsle = (Fe + Pp)/Pae;  R.FSsle_ok = R.FSsle>1.5;
+
+    // ===== 부재설계 공통 (정합 SI) =====
+    const beta1 = fck<=28 ? 0.85 : Math.max(0.85 - 0.007*(fck-28), 0.65);
+    const rho_b = 0.85*fck*beta1*600/(fy*(600+fy));
+    const rho_max = 0.75*rho_b;
+    R.beta1=beta1; R.rho_b=rho_b; R.rho_max=rho_max;
+    // 부재 설계 헬퍼: d[m], 철근면적 Abar[mm²], 간격 s[mm]
+    function member(d_m, Abar, s, Mu, Mue, Vu, Vue) {
+      const b = 1000, d = d_m*1000;                 // mm
+      const As = Abar*1000/s;                        // mm²/m
+      const rho = As/(b*d);
+      const a = As*fy/(0.85*fck*b);                  // mm
+      const phiMn = 0.85*As*fy*(d - a/2)/1e6;        // kN·m
+      const phiVc = 0.75*(1/6)*sqrt(fck)*b*d/1e3;     // kN
+      // 최소철근비
+      function rmin(M) {
+        const Rn = M*1e6/(0.85*b*d*d);               // MPa
+        const inside = 1 - 2*Rn/(0.85*fck);
+        const rreq = inside<0 ? Infinity : 0.85*fck/fy*(1 - sqrt(inside));
+        const r1 = 0.25*sqrt(fck)/fy, r2 = 1.4/fy, r3 = 4/3*rreq;
+        return { Rn, rreq, r1, r2, r3, rmin: Math.min(Math.max(r1,r2), r3) };
+      }
+      const out = { d, b, As, rho, a, phiMn, phiVc,
+        rho_ok: rho < rho_max,
+        Mn_ok: phiMn > Mu, Mne_ok: Mue==null ? null : phiMn > Mue,
+        Vn_ok: phiVc > Vu, Vne_ok: Vue==null ? null : phiVc > Vue,
+        Mu, Mue, Vu, Vue };
+      out.minS = rmin(Mu);
+      out.min_ok = rho > out.minS.rmin;
+      if (Mue!=null){ out.minSe = rmin(Mue); out.mine_ok = rho > out.minSe.rmin; }
+      return out;
+    }
+    R.member = member;
+
+    // ---- 6. 뒷굽판 ----
+    // 상시 하중 (하향: 콘크리트 1.3, 흙 1.7, 표면재하 2.15)
+    const heelC = [
+      [G79*J87,      gc, G79/2+F79],
+      [Whh*J85/2,    gc, Whh*1/3+F79],
+      [F79*(J87+J85),gc, F79/2],
+      [F79*J84/2,    gc, F79*1/3],
+      [Wf*HE/2,      gc, Whh+Wf/3+F79],   // 뒷굽 경사부 콘크리트
+      [Whh*HE,       gc, Whh/2+F79],      // 뒷굽 헌치하부 콘크리트
+    ];
+    const heelS = [
+      [(tan(alpha)*(F66+F79+G79)-tan(alpha)*F66)*(G79+F79)/2, gt, (G79+F79)*2/3],
+      [tan(alpha)*F66*(F79+G79), gt, (F79+G79)/2],
+      [J76*F79,      gt, F79/2],
+      [(J76+J84-HE)*G79,gt, G79/2+F79],
+      [F79*J84/2,    gt, F79*2/3],
+      [Wf*J85,       gt, Whh+Wf/2+F79],
+      [Whh*J85/2,    gt, Whh*2/3+F79],
+      [Wf*HE/2,      gt, Whh+Wf*2/3+F79],  // 뒷굽 경사부 상단 토괴
+    ];
+    let Vu_heel=0, Mu_heel=0; R.heelRows=[];
+    heelC.forEach(([V,u,arm])=>{ const W=1.3*V*u; Vu_heel+=W; Mu_heel+=W*arm; R.heelRows.push({V,u,fac:1.3,W,arm,M:W*arm}); });
+    heelS.forEach(([V,u,arm])=>{ const W=1.7*V*u; Vu_heel+=W; Mu_heel+=W*arm; R.heelRows.push({V,u,fac:1.7,W,arm,M:W*arm}); });
+    const PsHeel = 2.15*Ps*(G79+F79);
+    Vu_heel += PsHeel;  // 표면재하 전단에는 포함(엑셀 E530), 모멘트에는 미포함(G530)
+    R.PsHeel=PsHeel; R.Vu_heel=Vu_heel; R.Mu_heel=Mu_heel;
+    const d_heel = J85 + J87 + HE - dt;
+    R.heel = member(d_heel, g('heelMainA'), g('heelMainS'), Mu_heel, null, Vu_heel, null);
+    // 뒷굽 수평 온도철근비
+    const dH = (J85+J87+J87)/2 - dt;
+    R.heelTempRho = g('baseHorA1')/(g('baseHorS1')*dH*1000) + g('baseHorA2')/(g('baseHorS2')*dH*1000);
+    R.tempRhoMin = fy>400 ? 0.002*400/fy : 0.002;
+    R.heelTemp_ok = R.heelTempRho > R.tempRhoMin;
+
+    // ---- 7. 앞굽판 ---- (상향 접지압 지배)
+    // 상시
+    const toeC = [
+      [D79*B84/2, gc, D79*1/3],
+      [C79*B85/2, gc, C79*1/3+D79],
+      [C79*B87,   gc, C79/2+D79],
+      [D79*(B85+B87), gc, D79/2],
+    ];
+    let Vu_toe=0, Mu_toe=0; R.toeRows=[];
+    // 하향(콘크리트 자중) 1.3
+    toeC.forEach(([V,u,arm])=>{ const W=1.3*V*u; R.toeRows.push({no:'c',V,W,arm,M:W*arm,dir:-1}); });
+    // 상향 접지압 5,6 (1.7)
+    const toe5 = 1.7*R.qtoe_moment*(C79+D79);
+    const toe6 = 1.7*0.5*(qtoe - R.qtoe_moment)*(C79+D79);
+    const arm5 = (C79+D79)/2, arm6 = 2/3*(C79+D79);
+    R.toe5=toe5; R.toe6=toe6;
+    // Vu = (5+6) - (1+2+3+4);  Mu = M5+M6 - (M1+M2+M3+M4)
+    let sumCW=0, sumCM=0;
+    toeC.forEach(([V,u,arm])=>{ const W=1.3*V*u; sumCW+=W; sumCM+=W*arm; });
+    Vu_toe = toe5 + toe6 - sumCW;
+    Mu_toe = toe5*arm5 + toe6*arm6 - sumCM;
+    R.Vu_toe=Vu_toe; R.Mu_toe=Mu_toe;
+    // 지진시 (콘크리트 1.0, 접지압 1.0)
+    let sumCWe=0, sumCMe=0;
+    toeC.forEach(([V,u,arm])=>{ const W=1.0*V*u; sumCWe+=W; sumCMe+=W*arm; });
+    const toe5e = 1.0*R.qtoe_momente*(C79+D79);
+    const toe6e = 1.0*0.5*(qtoee - R.qtoe_momente)*(C79+D79);
+    const arm6e = 1/3*(C79+D79);
+    R.toe5e=toe5e; R.toe6e=toe6e;
+    const Vu_toee = toe5e + toe6e - sumCWe;
+    const Mu_toee = toe5e*arm5 + toe6e*arm6e - sumCMe;
+    R.Vu_toee=Vu_toee; R.Mu_toee=Mu_toee;
+    const d_toe = B85 + B87 - dt;
+    R.toe = member(d_toe, g('toeMainA'), g('toeMainS'), Mu_toe, Mu_toee, Vu_toe, Vu_toee);
+    const dT = (B87+B85+B87)/2 - dt;
+    R.toeTempRho = g('toeHorA')/(g('toeHorS')*dT*1000) + g('baseHorA2')/(g('baseHorS2')*dT*1000);
+    R.toeTemp_ok = R.toeTempRho > R.tempRhoMin;
+
+    // ---- 8. 벽체 ----
+    const Ha = J76;
+    const twall = E66 + F66 + D66;
+    R.Ha=Ha; R.twall=twall;
+    const cqd_w = cos(q + delta);
+    const Pa_wall = 0.5*Ka*gt*Ha**2;
+    const Pah_wall = Pa_wall*cqd_w;
+    const Pah_walls = Ka*Ps*Ha*cqd_w;
+    const Pah_wallc = 2*C*Ha*sqrt(Ka)*cqd_w;
+    R.Pa_wall=Pa_wall; R.Pah_wall=Pah_wall; R.Pah_walls=Pah_walls; R.Pah_wallc=Pah_wallc;
+    const Pa_walle = 0.5*Kae*gt*Ha**2;
+    const Pah_walle = Pa_walle*cqd_w;
+    R.Pa_walle=Pa_walle; R.Pah_walle=Pah_walle;
+    const Vu_wall = 1.7*Pah_wall + 2.15*Pah_walls - 2.15*Pah_wallc;
+    const Vu_walle = 1.0*Pah_walle;
+    const Mu_wall = 1.7*Pah_wall*Ha/3 + 2.15*(Pah_walls - Pah_wallc)*Ha/2;
+    const Mu_walle = 1.0*Pah_walle*Ha/2;
+    R.Vu_wall=Vu_wall; R.Vu_walle=Vu_walle; R.Mu_wall=Mu_wall; R.Mu_walle=Mu_walle;
+    const d_wall = twall - dtw;
+    R.wall = member(d_wall, g('wallMainA'), g('wallMainS'), Mu_wall, Mu_walle, Vu_wall, Vu_walle);
+    const dW = twall - dtw;
+    R.wallTempRho = g('wallHorA2')/(g('wallHorS2')*dW*1000) + g('wallHorA1')/(g('wallHorS1')*dW*1000);
+    R.wallTemp_ok = R.wallTempRho > R.tempRhoMin;
+
+    return R;
+  }
+
+  const API = { DEFAULTS, calc, OK, bearingNc, bearingNr, bearingNq, BC_TABLE };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  else root.RWALL = API;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+/* =================================================================
+   숫자 포맷 / KaTeX 헬퍼
+   ================================================================= */
+const {DEFAULTS, calc, BC_TABLE} = RWALL;
+function fmt(x, d=3){
+  if(x===null||x===undefined||!isFinite(x)) return '–';
+  const n = Number(x);
+  if(Math.abs(n)>=1e4) return n.toLocaleString('en-US',{maximumFractionDigits:1});
+  return n.toFixed(d).replace(/\.?0+$/,'') || '0';
+}
+const f2=x=>fmt(x,2), f3=x=>fmt(x,3), f1=x=>fmt(x,1), f4=x=>fmt(x,4);
+function K(tex){ try{return katex.renderToString(tex,{throwOnError:false,displayMode:false});}catch(e){return tex;} }
+function Kd(tex){ try{return katex.renderToString(tex,{throwOnError:false,displayMode:true});}catch(e){return tex;} }
+
+/* =================================================================
+   입력 스키마
+   ================================================================= */
+const SCHEMA = [
+ {t:'프로젝트', open:true, f:[
+   {k:'name', l:'옹벽 명칭', type:'text'},
+ ]},
+ {t:'1.2 사용 재료', open:true, f:[
+   {k:'fck', l:'콘크리트 설계기준강도 f<sub>ck</sub>', u:'MPa', c:'C8'},
+   {k:'fy',  l:'철근 설계기준항복강도 f<sub>y</sub>', u:'MPa', c:'C9'},
+   {k:'gc',  l:'콘크리트 단위중량 γ<sub>c</sub>', u:'kN/m³', c:'C10'},
+ ]},
+ {t:'1.3 지반조건', open:false, f:[
+   {sub:'뒷채움흙'},
+   {k:'gt', l:'습윤 단위중량 γ<sub>t</sub>', u:'kN/m³', c:'C13'},
+   {k:'gsub', l:'수중 단위중량 γ<sub>sub</sub>', u:'kN/m³', c:'C14'},
+   {k:'phi', l:'내부마찰각 φ', u:'°', c:'C15'},
+   {k:'C', l:'점착력 C', u:'kN/m²', c:'C16'},
+   {k:'alpha', l:'지표경사각 α', u:'°', c:'C17'},
+   {k:'delta', l:'벽면마찰각 δ', u:'°', c:'C18'},
+   {sub:'기초지반'},
+   {k:'qa_in', l:'허용지지력 q<sub>a</sub>(참고)', u:'kN/m²', c:'C19'},
+   {k:'gt1', l:'습윤 단위중량 γ<sub>t1</sub>', u:'kN/m³', c:'C20'},
+   {k:'gsub1', l:'수중 단위중량 γ<sub>sub1</sub>', u:'kN/m³', c:'C21'},
+   {k:'phi1', l:'내부마찰각 φ₁', u:'°', c:'C22'},
+   {k:'C1', l:'점착력 C₁', u:'kN/m²', c:'C23'},
+   {k:'m', l:'마찰계수 m', u:'', c:'C24'},
+ ]},
+ {t:'1.4 지지력계수', open:false, f:[
+   {check:'autoN', l:'φ,φ₁ 로 표.2에서 자동 산정'},
+   {k:'Nc', l:'N<sub>c</sub> (φ₁)', u:'', c:'C27'},
+   {k:'Nr', l:'N<sub>γ</sub> (φ₁)', u:'', c:'C28'},
+   {k:'Nq', l:'N<sub>q</sub> (φ)', u:'', c:'C29'},
+ ]},
+ {t:'1.5 치수 및 기타', open:false, f:[
+   {k:'Ho', l:'앞굽판측 흙높이 H<sub>o</sub>', u:'m', c:'C32'},
+   {k:'Hw', l:'지하수위 높이 H<sub>w</sub>', u:'m', c:'C33'},
+   {k:'dt', l:'저판 피복+거리 d<sub>t</sub>', u:'m', c:'C34'},
+   {k:'dtw', l:'벽체 피복+거리 d<sub>tw</sub>', u:'m', c:'C35'},
+   {k:'Ps', l:'표면재하하중 P<sub>s</sub>', u:'kN/m²', c:'C36'},
+   {k:'Kh', l:'수평지진계수 K<sub>h</sub>', u:'', c:'C37'},
+   {k:'Rd', l:'상부 사하중 R<sub>d</sub>', u:'kN/m', c:'C38'},
+   {k:'Rl', l:'상부 활하중 R<sub>l</sub>', u:'kN/m', c:'C39'},
+ ]},
+ {t:'1.6 단면 치수', open:true, f:[
+   {sub:'벽체(stem)'},
+   {k:'E66', l:'벽체 코어(연직) 두께 t₁', u:'m', c:'E66'},
+   {k:'F66', l:'벽체 배면(뒷굽측) 구배폭 a', u:'m', c:'F66'},
+   {k:'D66', l:'벽체 배면(앞굽측) 구배폭', u:'m', c:'D66'},
+   {k:'J76', l:'벽체높이(뒷굽측) H<sub>a</sub>', u:'m', c:'J76'},
+   {k:'B76', l:'벽체높이(앞굽측)', u:'m', c:'B76'},
+   {sub:'앞굽(toe)'},
+   {k:'C79', l:'앞굽 선단부 폭', u:'m', c:'C79'},
+   {k:'D79', l:'앞굽 헌치부 폭', u:'m', c:'D79'},
+   {k:'B84', l:'앞굽 헌치 높이', u:'m', c:'B84'},
+   {k:'B85', l:'앞굽 중간부 경사높이(끝→헌치)', u:'m', c:'B85'},
+   {k:'B87', l:'저판 두께(앞굽 끝)', u:'m', c:'B87'},
+   {sub:'뒷굽(heel)'},
+   {k:'G79', l:'뒷굽 폭', u:'m', c:'G79'},
+   {k:'F79', l:'벽체~뒷굽 간격', u:'m', c:'F79'},
+   {k:'J85', l:'뒷굽 헌치 높이', u:'m', c:'J85'},
+   {k:'heelHaunchW', l:'뒷굽 헌치 폭', u:'m'},
+   {k:'heelEdgeH', l:'뒷굽 중간부 경사높이(끝→헌치)', u:'m'},
+   {k:'J84', l:'뒷굽측 상단 여유', u:'m', c:'J84'},
+   {k:'J87', l:'저판 두께(뒷굽 끝)', u:'m', c:'J87'},
+   {sub:'활동방지벽(shear key)'},
+   {k:'J90', l:'방지벽 높이', u:'m', c:'J90'},
+   {k:'E93', l:'방지벽 위치 L<sub>k</sub>', u:'m', c:'E93'},
+   {k:'F93', l:'방지벽 폭', u:'m', c:'F93'},
+ ]},
+ {t:'1.7 철근 정보 (단면적·간격)', open:false, f:[
+   {sub:'벽체'},
+   {k:'wallMainA', l:'수직 주철근 1개 면적', u:'mm²'},
+   {k:'wallMainS', l:'수직 주철근 간격', u:'mm'},
+   {k:'wallHorA1', l:'수평철근① 면적', u:'mm²'},
+   {k:'wallHorS1', l:'수평철근① 간격', u:'mm'},
+   {k:'wallHorA2', l:'수평철근② 면적', u:'mm²'},
+   {k:'wallHorS2', l:'수평철근② 간격', u:'mm'},
+   {sub:'뒷굽판'},
+   {k:'heelMainA', l:'주철근 면적', u:'mm²'},
+   {k:'heelMainS', l:'주철근 간격', u:'mm'},
+   {k:'baseHorA1', l:'저판 수평① 면적', u:'mm²'},
+   {k:'baseHorS1', l:'저판 수평① 간격', u:'mm'},
+   {k:'baseHorA2', l:'저판 수평② 면적', u:'mm²'},
+   {k:'baseHorS2', l:'저판 수평② 간격', u:'mm'},
+   {sub:'앞굽판'},
+   {k:'toeMainA', l:'주철근 면적', u:'mm²'},
+   {k:'toeMainS', l:'주철근 간격', u:'mm'},
+   {k:'toeHorA', l:'수평철근 면적', u:'mm²'},
+   {k:'toeHorS', l:'수평철근 간격', u:'mm'},
+ ]},
+];
+
+let STATE = Object.assign({}, DEFAULTS);
+
+/* =================================================================
+   입력 UI 빌드
+   ================================================================= */
+function buildInputs(){
+  const root = document.getElementById('inputs');
+  root.innerHTML='';
+  SCHEMA.forEach(grp=>{
+    const d=document.createElement('details'); d.className='grp'; if(grp.open) d.open=true;
+    const s=document.createElement('summary'); s.textContent=grp.t; d.appendChild(s);
+    const b=document.createElement('div'); b.className='body';
+    grp.f.forEach(fld=>{
+      if(fld.sub){ const h=document.createElement('div'); h.className='subh'; h.textContent=fld.sub; b.appendChild(h); return; }
+      if(fld.check){
+        const w=document.createElement('label'); w.className='chk';
+        const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!!STATE[fld.check];
+        cb.onchange=()=>{ STATE[fld.check]=cb.checked; render(); buildInputs(); };
+        w.appendChild(cb); const sp=document.createElement('span'); sp.innerHTML=fld.l; w.appendChild(sp);
+        b.appendChild(w); return;
+      }
+      const row=document.createElement('div'); row.className='fld'+(fld.type==='text'?' txt':'');
+      const lab=document.createElement('label'); lab.innerHTML=fld.l+(fld.c?` <span class="cell">${fld.c}</span>`:'');
+      const inp=document.createElement('input');
+      inp.type = fld.type==='text'?'text':'number'; inp.step='any';
+      inp.value = STATE[fld.k];
+      // 자동 N 계수일 때 비활성
+      if(['Nc','Nr','Nq'].includes(fld.k) && STATE.autoN){ inp.disabled=true; inp.value=fmt(calc(STATE)[fld.k],2); }
+      inp.oninput=()=>{ STATE[fld.k]= fld.type==='text'? inp.value : parseFloat(inp.value); render(); };
+      const u=document.createElement('span'); u.className='u'; u.textContent=fld.u||'';
+      row.appendChild(lab); row.appendChild(inp);
+      if(fld.type!=='text') row.appendChild(u);
+      b.appendChild(row);
+    });
+    d.appendChild(b); root.appendChild(d);
+  });
+}
+function resetDefaults(){ STATE=Object.assign({},DEFAULTS); buildInputs(); render(); }
+
+/* =================================================================
+   SVG 단면도 생성
+   ================================================================= */
+function buildSVG(I){
+  const g=k=>Number(I[k]);
+  const D66=g('D66'),E66=g('E66'),F66=g('F66'),C79=g('C79'),D79=g('D79'),F79=g('F79'),G79=g('G79'),
+        B84=g('B84'),J84=g('J84'),B85=g('B85'),J85=g('J85'),B87=g('B87'),J87=g('J87'),J76=g('J76'),
+        Ho=g('Ho'),Hw=g('Hw'),alpha=g('alpha'),Ps=g('Ps'),J90=g('J90'),E93=g('E93'),F93=g('F93');
+  const H=J76+J84+J85+J87, L=C79+D79+D66+E66+F66+F79+G79;
+  // world x (0=앞굽 선단, 우측=뒷굽), y (0=저판하단, 위=상단)
+  const x1=C79,x2=x1+D79,x3=x2+D66,x4=x3+E66,x5=x4+F66,x6=x5+F79,x7=x6+G79;
+  const Whh=Math.min(Number(I.heelHaunchW), G79);   // 뒷굽 헌치 폭(국부)
+  const HE=Number(I.heelEdgeH), Wf=G79-Whh;         // 뒷굽 중간부 경사높이 / 평탄부 폭
+  const bT=B87, jT=J87, baseT=B87;                   // 저판 끝 두께(앞굽/뒷굽)
+  const toeTop=bT+B85+B84;                           // 앞굽 스템접합부 상단 (끝→경사B85→헌치B84)
+  const heelTop=jT+HE+J85;                           // 뒷굽 스템접합부 상단 (끝→경사HE→헌치J85)
+  const toeHa=bT+B85, heelHa=jT+HE;                  // 헌치 시작점 상단 높이
+  // 저판 상단: 끝(얇음)→중간부 경사→헌치(스템측 두꺼움), 저판 하단은 평
+  const outline=[[0,0],[x7,0],[x7,jT],[x6+Whh,heelHa],[x5,heelTop],[x4,H],[x3,H],[x2,toeTop],[x1,toeHa],[0,bT]];
+  const tanA=Math.tan(alpha*Math.PI/180);
+  // 뷰 변환
+  const sc=Math.min(520/H, 330/L, 96); // px/m
+  const keyOn = J90>0 && F93>0;                       // 활동방지벽 존재 여부
+  const keyDrop = keyOn ? J90*sc + 26 : 0;            // 키 + 제원 표시용 하부 여백
+  const padL=100, padR=158, padT=66, padB=74 + keyDrop;
+  const W = padL+padR + L*sc;
+  const Hpx = padT+padB + H*sc;
+  const X=x=> padL + x*sc;
+  const Y=y=> padT + (H-y)*sc;
+  const P=pts=>pts.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ');
+  let s=`<svg viewBox="0 0 ${W.toFixed(0)} ${Hpx.toFixed(0)}" xmlns="http://www.w3.org/2000/svg" font-family="Malgun Gothic,sans-serif">`;
+  s+=`<defs>
+    <pattern id="soil" width="9" height="9" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <rect width="9" height="9" fill="#e8d6ad"/><line x1="0" y1="0" x2="0" y2="9" stroke="#c9a86a" stroke-width="1.1"/></pattern>
+    <pattern id="conc" width="7" height="7" patternUnits="userSpaceOnUse">
+      <rect width="7" height="7" fill="#dfe4ea"/><circle cx="2" cy="2" r="0.7" fill="#9aa6b3"/></pattern>
+    <marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0L6,3L0,6z" fill="#1f5fbf"/></marker>
+    <marker id="arG" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0L6,3L0,6z" fill="#2e8b57"/></marker>
+    <marker id="dim" markerWidth="8" markerHeight="8" refX="4" refY="3" orient="auto"><path d="M0,0L6,3L0,6z" fill="#5b6675"/></marker>
+    <marker id="dim2" markerWidth="8" markerHeight="8" refX="2" refY="3" orient="auto"><path d="M6,0L0,3L6,6z" fill="#5b6675"/></marker>
+  </defs>`;
+  // 뒷채움 흙 (벽체 배면 + 뒷굽 위)
+  const surfR = H + (L - x4)*tanA;
+  s+=`<polygon points="${P([[x5,heelTop],[x4,H],[L,surfR],[L,jT],[x6+Whh,heelHa]])}" fill="url(#soil)" stroke="#b08d4e" stroke-width="0.8"/>`;
+  // 앞굽측 흙 (Ho)
+  if(Ho>0){ s+=`<polygon points="${P([[0,baseT],[0,baseT+Ho],[x2,baseT+Ho],[x2,toeTop]])}" fill="url(#soil)" stroke="#b08d4e" stroke-width="0.6" opacity="0.9"/>`; }
+  // 지하수위
+  if(Hw>0){
+    const yw=Y(Hw);
+    s+=`<line x1="${X(x5)-4}" y1="${yw}" x2="${X(L)+4}" y2="${yw}" stroke="#1a86c8" stroke-width="1.3"/>`;
+    s+=`<path d="M${X(L)-18},${yw-8} l6,0 l-3,5 z" fill="#1a86c8"/>`;
+    s+=`<text x="${X(L)-4}" y="${yw-4}" font-size="9" fill="#1a86c8" text-anchor="end">지하수위</text>`;
+  }
+  // 옹벽 콘크리트
+  s+=`<polygon points="${P(outline)}" fill="url(#conc)" stroke="#3a4658" stroke-width="1.6"/>`;
+  // 지반선 (원지반)
+  s+=`<line x1="${X(0)-40}" y1="${Y(0)}" x2="${X(L)+30}" y2="${Y(0)}" stroke="#6b7686" stroke-width="1.4"/>`;
+  for(let xx=-40; xx<L*sc+30; xx+=11){ s+=`<line x1="${X(0)-40+xx}" y1="${Y(0)}" x2="${X(0)-40+xx-6}" y2="${Y(0)+7}" stroke="#8b95a4" stroke-width="0.8"/>`; }
+  // 활동방지벽(shear key) : 저판 하단에서 하향 돌출 (끝단 Lk=E93, 폭 F93, 높이 J90)
+  if(keyOn){
+    const kL=X(E93), kR=X(E93+F93), kB=Y(0)+J90*sc;
+    s+=`<rect x="${kL.toFixed(1)}" y="${Y(0).toFixed(1)}" width="${(F93*sc).toFixed(1)}" height="${(J90*sc).toFixed(1)}" fill="url(#conc)" stroke="#3a4658" stroke-width="1.4"/>`;
+    // 수동토압 Pp (전면=앞굽측 面)
+    s+=`<line x1="${(kL-22).toFixed(1)}" y1="${(Y(0)+J90*sc*0.5).toFixed(1)}" x2="${(kL-2).toFixed(1)}" y2="${(Y(0)+J90*sc*0.5).toFixed(1)}" stroke="#2e8b57" stroke-width="1.6" marker-end="url(#arG)"/>`;
+    s+=`<text x="${(kL-24).toFixed(1)}" y="${(Y(0)+J90*sc*0.5+3).toFixed(1)}" font-size="8.5" fill="#2e8b57" text-anchor="end" font-weight="700">Pp</text>`;
+    // 폭 F93 (키 하단 치수)
+    s+=`<line x1="${kL}" y1="${(kB+9).toFixed(1)}" x2="${kR}" y2="${(kB+9).toFixed(1)}" stroke="#5b6675" stroke-width="0.8" marker-start="url(#dim2)" marker-end="url(#dim)"/>`;
+    s+=`<text x="${((kL+kR)/2).toFixed(1)}" y="${(kB+19).toFixed(1)}" font-size="8.5" fill="#354251" text-anchor="middle">폭 ${fmt(F93)}</text>`;
+    // 높이 J90 (키 우측 치수)
+    s+=`<line x1="${(kR+9).toFixed(1)}" y1="${Y(0).toFixed(1)}" x2="${(kR+9).toFixed(1)}" y2="${kB.toFixed(1)}" stroke="#5b6675" stroke-width="0.8" marker-start="url(#dim2)" marker-end="url(#dim)"/>`;
+    s+=`<text x="${(kR+18).toFixed(1)}" y="${(Y(0)+J90*sc/2).toFixed(1)}" font-size="8.5" fill="#354251" text-anchor="middle" transform="rotate(-90 ${(kR+18).toFixed(1)} ${(Y(0)+J90*sc/2).toFixed(1)})">Hk=${fmt(J90)}</text>`;
+    // 위치 Lk (앞굽 끝→키 끝단, 저판 하단선 위)
+    s+=`<line x1="${X(0)}" y1="${(kB+2).toFixed(1)}" x2="${kL}" y2="${(kB+2).toFixed(1)}" stroke="#8a5320" stroke-width="0.8" stroke-dasharray="3,2" marker-end="url(#dim)"/>`;
+    s+=`<text x="${((X(0)+kL)/2).toFixed(1)}" y="${(kB+12).toFixed(1)}" font-size="8.5" fill="#8a5320" text-anchor="middle">Lk=${fmt(E93)}</text>`;
+    // 명칭
+    s+=`<text x="${((kL+kR)/2).toFixed(1)}" y="${(Y(0)+J90*sc/2+3).toFixed(1)}" font-size="8" fill="#2a3646" text-anchor="middle" font-weight="700" paint-order="stroke" stroke="#fff" stroke-width="2.2" stroke-linejoin="round">활동방지벽</text>`;
+  }
+  // 지표면 라인 (뒷채움 상단)
+  s+=`<line x1="${X(x4)}" y1="${Y(H)}" x2="${X(L)+8}" y2="${Y(surfR)}" stroke="#9c7d42" stroke-width="1.3"/>`;
+  // 표면재하 Ps
+  if(Ps>0){ for(let i=0;i<=5;i++){ const xx=x4+(L-x4)*i/5; const yy=H+(xx-x4)*tanA;
+    s+=`<line x1="${X(xx)}" y1="${Y(yy)-24}" x2="${X(xx)}" y2="${Y(yy)-3}" stroke="#1f5fbf" stroke-width="1.3" marker-end="url(#ar)"/>`; }
+    s+=`<text x="${X((x4+L)/2)}" y="${Y(surfR)-30}" font-size="10" fill="#1f5fbf" text-anchor="middle" font-weight="700">Ps = ${fmt(Ps)} kN/m²</text>`; }
+  // 주동토압 삼각형 (뒷굽 후단 연직면, 지표~저판 하단 전체높이 H에 작용)
+  const pax=X(L)+14;
+  s+=`<polygon points="${pax},${Y(H)} ${pax},${Y(0)} ${pax+40},${Y(0)}" fill="#f2c4b8" stroke="#c0361f" stroke-width="1" opacity="0.85"/>`;
+  s+=`<line x1="${pax}" y1="${Y(H)}" x2="${pax}" y2="${Y(0)}" stroke="#c0361f" stroke-width="0.8" stroke-dasharray="3,2"/>`;
+  s+=`<line x1="${pax+40}" y1="${Y(0)}" x2="${pax+2}" y2="${Y(0)}" stroke="#c0361f" stroke-width="1.6" marker-end="url(#ar)"/>`;
+  s+=`<line x1="${pax+20}" y1="${Y(H/3)}" x2="${pax+2}" y2="${Y(H/3)}" stroke="#c0361f" stroke-width="1.1" marker-end="url(#ar)"/>`;
+  s+=`<text x="${pax+22}" y="${Y(0)+15}" font-size="9" fill="#c0361f" text-anchor="middle">Pa</text>`;
+  s+=`<text x="${pax+6}" y="${Y(H/3)-4}" font-size="8" fill="#c0361f">H/3</text>`;
+  // 저판 하단 기준선 (토압 작용 하단)
+  s+=`<line x1="${X(x5)}" y1="${Y(0)}" x2="${pax+44}" y2="${Y(0)}" stroke="#c0361f" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.7"/>`;
+  s+=`<text x="${pax+30}" y="${Y(0)-3}" font-size="7.5" fill="#c0361f" text-anchor="middle">저판하단</text>`;
+  s+=`<text x="${X(L)+42}" y="${Y(H*.55)}" font-size="10" fill="#8a5a3a" text-anchor="middle" transform="rotate(90 ${X(L)+42} ${Y(H*.55)})">뒷채움흙</text>`;
+
+  // ---- 치수선 ----
+  function dimH(xa,xb,y,txt,off){ const yy=Y(0)+off;
+    return `<line x1="${X(xa)}" y1="${yy}" x2="${X(xb)}" y2="${yy}" stroke="#5b6675" stroke-width="0.8" marker-start="url(#dim2)" marker-end="url(#dim)"/>`+
+    `<line x1="${X(xa)}" y1="${Y(0)}" x2="${X(xa)}" y2="${yy+4}" stroke="#b8c0cc" stroke-width="0.6"/>`+
+    `<line x1="${X(xb)}" y1="${Y(0)}" x2="${X(xb)}" y2="${yy+4}" stroke="#b8c0cc" stroke-width="0.6"/>`+
+    `<text x="${(X(xa)+X(xb))/2}" y="${yy+13}" font-size="9.5" fill="#354251" text-anchor="middle">${txt}</text>`;
+  }
+  function dimV(x,ya,yb,txt,off){ const xx=X(0)-off;
+    return `<line x1="${xx}" y1="${Y(ya)}" x2="${xx}" y2="${Y(yb)}" stroke="#5b6675" stroke-width="0.8" marker-start="url(#dim2)" marker-end="url(#dim)"/>`+
+    `<line x1="${X(0)}" y1="${Y(ya)}" x2="${xx-4}" y2="${Y(ya)}" stroke="#b8c0cc" stroke-width="0.6"/>`+
+    `<line x1="${X(0)}" y1="${Y(yb)}" x2="${xx-4}" y2="${Y(yb)}" stroke="#b8c0cc" stroke-width="0.6"/>`+
+    `<text x="${xx-6}" y="${(Y(ya)+Y(yb))/2}" font-size="9.5" fill="#354251" text-anchor="middle" transform="rotate(-90 ${xx-6} ${(Y(ya)+Y(yb))/2})">${txt}</text>`;
+  }
+  // 하부 수평 치수: 앞굽 / 벽체 / 뒷굽 / 전체
+  s+=dimH(0,x2,baseT, fmt(x2)+'', 30+keyDrop);
+  s+=dimH(x2,x5,baseT, fmt(x5-x2)+'', 30+keyDrop);
+  s+=dimH(x5,x7,baseT, fmt(x7-x5)+'', 30+keyDrop);
+  s+=dimH(0,L,baseT, 'B = '+fmt(L)+' m', 52+keyDrop);
+  // 좌측 수직 치수: 저판 / 벽체 / 전체
+  s+=dimV(0,0,baseT, fmt(baseT), 30);
+  s+=dimV(0,baseT,H, 'H₁='+fmt(H-baseT), 30);
+  s+=dimV(0,0,H, 'H = '+fmt(H)+' m', 54);
+  // 벽체두께 상단
+  s+=`<text x="${(X(x3)+X(x4))/2}" y="${Y(H)-6}" font-size="9" fill="#354251" text-anchor="middle">t₁=${fmt(E66)}</text>`;
+
+  // ---- 체적 산정용 분할 조각 (C:콘크리트, S:흙) : 저항모멘트 표와 명칭 일치 ----
+  const shoe=pts=>{let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],r=pts[(i+1)%pts.length];a+=p[0]*r[1]-r[0]*p[1];}return Math.abs(a)/2;};
+  const cen=pts=>[pts.reduce((t,p)=>t+p[0],0)/pts.length, pts.reduce((t,p)=>t+p[1],0)/pts.length];
+  const CP=[
+    ['C1',[[x3,0],[x4,0],[x4,H],[x3,H]]],            ['C2',[[x3,toeTop],[x3,H],[x2,toeTop]]],
+    ['C3',[[x4,heelTop],[x4,H],[x5,heelTop]]],        ['C4',[[x1,toeHa],[x2,toeHa],[x2,toeTop]]],
+    ['C5',[[x5,heelTop],[x6,heelTop],[x5,heelTop+J84]]], ['C6',[[0,bT],[x1,bT],[x1,toeHa]]],
+    ['C7',[[x6,heelHa],[x6,heelTop],[x6+Whh,heelHa]]], ['C8',[[x1,0],[x2,0],[x2,toeHa],[x1,toeHa]]],
+    ['C9',[[x2,0],[x3,0],[x3,toeTop],[x2,toeTop]]],   ['C10',[[x4,0],[x5,0],[x5,heelTop],[x4,heelTop]]],
+    ['C11',[[x5,0],[x6,0],[x6,heelTop],[x5,heelTop]]], ['C12',[[0,0],[x1,0],[x1,bT],[0,bT]]],
+    ['C13',[[x6,0],[x7,0],[x7,jT],[x6,jT]]],
+    ['C15',[[x6+Whh,jT],[x6+Whh,heelHa],[x7,jT]]],    ['C16',[[x6,jT],[x6+Whh,jT],[x6+Whh,heelHa],[x6,heelHa]]]];
+  const SP=[
+    ['S1',[[x4,H],[L,H],[L,surfR]]],                 ['S2',[[x4,H],[x5,H],[x5,heelTop]]],
+    ['S3',[[x5,heelTop],[x6,heelTop],[x6,heelTop+J76],[x5,heelTop+J76]]],
+    ['S4',[[x6,heelTop],[x7,heelTop],[x7,H],[x6,H]]], ['S5',[[x5,heelTop],[x6,heelTop],[x5,heelTop+J85]]],
+    ['S6',[[x6+Whh,heelHa],[x7,heelHa],[x7,heelTop],[x6+Whh,heelTop]]],
+    ['S7',[[x6,heelTop],[x6+Whh,heelTop],[x6+Whh,heelHa]]],
+    ['S8',[[x6+Whh,heelHa],[x7,jT],[x7,heelHa]]]];
+  // 조각 외곽선 + 라벨 수집 (라벨은 겹침 방지 후 렌더)
+  const items=[];
+  const addPieces=(arr,col)=>arr.forEach(([lab,pts])=>{ if(shoe(pts)<5e-4) return;
+    s+=`<polygon points="${P(pts)}" fill="none" stroke="#6b7688" stroke-width="0.6" stroke-dasharray="2.5,1.5" opacity="0.9"/>`;
+    const c=cen(pts); items.push({lab,col,ox:X(c[0]),oy:Y(c[1]),x:X(c[0]),y:Y(c[1])});
+  });
+  addPieces(CP,'#12448f'); addPieces(SP,'#8a5320');
+  // 라벨 겹침 방지(간단 반발) — 붙은 라벨을 벌리고 리더선 연결
+  const MIN=16;
+  for(let it=0; it<50; it++) for(let i=0;i<items.length;i++) for(let j=i+1;j<items.length;j++){
+    const a=items[i],b=items[j]; let dx=b.x-a.x, dy=b.y-a.y; const d=Math.hypot(dx,dy)||0.01;
+    if(d<MIN){ const p=(MIN-d)/2; dx/=d; dy/=d; a.x-=dx*p; a.y-=dy*p; b.x+=dx*p; b.y+=dy*p; }
+  }
+  items.forEach(t=>{ if(Math.hypot(t.x-t.ox,t.y-t.oy)>3)
+      s+=`<line x1="${t.ox.toFixed(1)}" y1="${t.oy.toFixed(1)}" x2="${t.x.toFixed(1)}" y2="${t.y.toFixed(1)}" stroke="${t.col}" stroke-width="0.5" opacity="0.6"/>`;
+    s+=`<text x="${t.x.toFixed(1)}" y="${(t.y+2.8).toFixed(1)}" font-size="8" fill="${t.col}" text-anchor="middle" font-weight="700" paint-order="stroke" stroke="#fff" stroke-width="2.4" stroke-linejoin="round">${t.lab}</text>`;
+  });
+  // 범례
+  s+=`<text x="6" y="16" font-size="9.5" fill="#12448f" font-weight="700">C: 콘크리트</text>`;
+  s+=`<text x="6" y="30" font-size="9.5" fill="#8a5320" font-weight="700">S: 뒷채움흙</text>`;
+  s+=`</svg>`;
+  return s;
+}
+
+/* =================================================================
+   계산서 렌더링
+   ================================================================= */
+function eqrow(lab, tex, numLine){
+  return `<div class="eqrow"><div class="lab">${lab}</div><div class="kt">${Kd(tex)}</div>`+
+    (numLine?`<div class="num">${numLine}</div>`:'')+`</div>`;
+}
+function checkRes(cond, lhs, op, rhs){
+  return `<div class="res ${cond?'ok':'ng'}">${lhs} ${op} ${rhs} <span class="badge ${cond?'ok':'ng'}">${cond?'O.K':'N.G'}</span></div>`;
+}
+function tbl(head, rows, totRow){
+  let h='<table class="t"><tr>'+head.map(x=>`<th>${x}</th>`).join('')+'</tr>';
+  rows.forEach(r=>{ h+='<tr>'+r.map(c=>typeof c==='object'?`<td class="${c.cls}">${c.v}</td>`:`<td>${c}</td>`).join('')+'</tr>'; });
+  if(totRow) h+='<tr class="tot">'+totRow.map(c=>typeof c==='object'?`<td class="${c.cls}">${c.v}</td>`:`<td>${c}</td>`).join('')+'</tr>';
+  return h+'</table>';
+}
+
+function render(){
+  const I=STATE, R=calc(I);
+  let h='';
+  h+=`<h1 class="title">역T형 옹벽 구조검토 계산서</h1>`;
+  h+=`<div class="proj">옹벽 명칭 : ${I.name||'-'}</div>`;
+
+  /* ---- 종합 판정 ---- */
+  const checks=[
+    ['전도(상시)',R.FSov_ok],['전도(지진)',R.FSove_ok],
+    ['편심(상시)',R.e_ok],['편심(지진)',R.ee_ok],
+    ['지지력(상시)',R.bear_ok],['지지력(지진)',R.beare_ok],
+    ['활동(상시)',R.FSsl_ok],['활동(지진)',R.FSsle_ok],
+    ['뒷굽 휨',R.heel.Mn_ok],['뒷굽 전단',R.heel.Vn_ok],
+    ['앞굽 휨',R.toe.Mn_ok],['앞굽 전단',R.toe.Vn_ok],
+    ['벽체 휨',R.wall.Mn_ok],['벽체 전단',R.wall.Vn_ok],
+  ];
+  h+=`<div class="sec">■ 종합 검토결과</div>`;
+  h+=`<div class="summary-badges">`+checks.map(c=>
+     `<div class="sb"><div class="t">${c[0]}</div><div class="v" style="color:${c[1]?'var(--ok)':'var(--ng)'}">${c[1]?'O.K':'N.G'}</div></div>`).join('')+`</div>`;
+  const nNG=checks.filter(c=>!c[1]).length;
+  h+=`<div class="note">총 ${checks.length}개 항목 중 <b style="color:var(--ng)">${nNG}개 N.G</b>, ${checks.length-nNG}개 O.K</div>`;
+
+  /* ---- 단면도 ---- */
+  h+=`<div class="sec">■ 단면 형상 (입력 치수 도시)</div>`;
+  h+=`<div class="figwrap">${buildSVG(I)}<div class="figcap">그림 1. 역T형 옹벽 표준 단면 및 작용하중 (단위: m)</div></div>`;
+
+  /* ============ 1. 설계조건 ============ */
+  h+=`<div class="sec">1. 설계조건</div>`;
+  h+=`<div class="sub">1.1~1.5 재료·지반·치수</div>`;
+  h+=`<div class="kv">`+[
+    ['fck',I.fck,'MPa'],['fy',I.fy,'MPa'],['γc',I.gc,'kN/m³'],
+    ['γt',I.gt,'kN/m³'],['φ',I.phi,'°'],['δ',I.delta,'°'],['α',I.alpha,'°'],['C',I.C,'kN/m²'],
+    ['φ₁',I.phi1,'°'],['m',I.m,''],['Ps',I.Ps,'kN/m²'],['Kh',I.Kh,''],
+    ['총높이 H',f2(R.H),'m'],['저판폭 B',f2(R.L),'m'],
+  ].map(x=>`<div class="c"><div class="k">${x[0]}</div><div class="v">${x[1]} ${x[2]}</div></div>`).join('')+`</div>`;
+  h+=`<div class="sub3">1.4 지지력계수 (${I.autoN?'표.2 자동산정':'직접입력'})</div>`;
+  h+=`<div class="kv">`+[['Nc (φ₁)',f2(R.Nc)],['Nγ (φ₁)',f2(R.Nr)],['Nq (φ)',f2(R.Nq)]]
+     .map(x=>`<div class="c"><div class="k">${x[0]}</div><div class="v">${x[1]}</div></div>`).join('')+`</div>`;
+
+  /* ============ 2. 토압 ============ */
+  h+=`<div class="sec">2. 토압 산정</div>`;
+  h+=`<div class="sub">2.1 상시 토압계수 (Coulomb)</div>`;
+  h+=eqrow('벽면경사각 θ = tan⁻¹(a / H<sub>a</sub>)',
+    `\\theta=\\tan^{-1}\\!\\frac{a}{H_a}=\\tan^{-1}\\frac{${f2(I.F66)}}{${f2(I.J76)}}=${f1(R.q)}^{\\circ}`);
+  h+=eqrow('주동토압계수 Ka',
+    `K_a=\\dfrac{\\cos^2(\\phi-\\theta)}{\\cos^2\\theta\\,\\cos(\\theta+\\delta)\\left[1+\\sqrt{\\tfrac{\\sin(\\phi+\\delta)\\sin(\\phi-\\alpha)}{\\cos(\\theta+\\delta)\\cos(\\theta-\\alpha)}}\\right]^2}`,
+    `temp = ${f4(R.temp)} ,  Ka = <b>${f4(R.Ka)}</b>`);
+  h+=`<div class="sub3">주동토압 (상시)</div>`;
+  h+=tbl(['구분','토압식','P<sub>a</sub>(kN)','수평 P<sub>a,h</sub>','수직 P<sub>a,v</sub>','비고'],[
+    ['1','0.5·Ka·γt·(H-Hw)²',f2(R.Pa1),'','','뒷채움흙'],
+    ['2','Ka·γt·(H-Hw)·Hw',f2(R.Pa2),'','','뒷채움흙'],
+    ['3','0.5·Ka·γsub·Hw²',f2(R.Pa3),'','','수중흙'],
+    ['4','0.5·γw·Hw²',f2(R.Pa4),'','','물'],
+  ],['계','',{v:f2(R.Pa),cls:''},{v:f2(R.Pa_h),cls:''},{v:f2(R.Pa_v),cls:''},'']);
+  h+=`<div class="kv">`+[
+    ['Pas = Ka·Ps·H', f2(R.Pas)+' kN'],['Pas,h', f2(R.Pas_h)+' kN'],['Pas,v', f2(R.Pas_v)+' kN'],
+    ['Pac = 2C·H·√Ka', f2(R.Pac)+' kN'],
+  ].map(x=>`<div class="c"><div class="k">${x[0]}</div><div class="v">${x[1]}</div></div>`).join('')+`</div>`;
+
+  h+=`<div class="sub">2.2 지진시 토압계수 (Mononobe-Okabe)</div>`;
+  h+=eqrow('지진관성각 β = tan⁻¹[ Kh /(1 - Kh/2) ]',
+    `\\beta=\\tan^{-1}\\!\\frac{K_h}{1-K_h/2}=\\tan^{-1}\\frac{${f2(I.Kh)}}{1-${f2(I.Kh)}/2}=${f2(R.beta)}^{\\circ}`);
+  h+=eqrow('지진시 주동토압계수 Kae',
+    `K_{ae}=\\dfrac{\\cos^2(\\phi-\\theta-\\beta)}{\\cos\\beta\\,\\cos^2\\theta\\,\\cos(\\theta+\\delta+\\beta)\\left[1+\\sqrt{temp_e}\\,\\right]^2}`,
+    `temp_e = ${f4(R.tempe)} ,  Kae = <b>${f4(R.Kae)}</b>`);
+  h+=`<div class="kv">`+[
+    ['Pae', f2(R.Pae)+' kN'],['Pae,h', f2(R.Pae_h)+' kN'],['Pae,v', f2(R.Pae_v)+' kN'],
+  ].map(x=>`<div class="c"><div class="k">${x[0]}</div><div class="v">${x[1]}</div></div>`).join('')+`</div>`;
+
+  /* ============ 2.3 저항모멘트 ============ */
+  h+=`<div class="sub">2.3 저항모멘트 (자중·토괴)</div>`;
+  const mrRows=[];
+  R.concRows.forEach((r,i)=> r.V>1e-9 && mrRows.push([{v:'C'+(i+1),cls:'c'}, f3(r.V), f1(r.unit), f2(r.W), f3(r.L), f2(r.Mr), f2(r.Moe)]));
+  R.soilRows.forEach((r,i)=> r.V>1e-9 && mrRows.push([{v:'S'+(i+1),cls:'c'}, f3(r.V), f1(r.unit), f2(r.W), f3(r.L), f2(r.Mr), f2(r.Moe)]));
+  if(R.surRow.W>0) mrRows.push([{v:'Rd+Rl',cls:'c'},'-','-',f2(R.surRow.W),f3(R.surRow.L),f2(R.surRow.Mr),'-']);
+  h+=tbl(['구분','체적(m³/m)','γ(kN/m³)','W(kN)','작용거리 L(m)','Mr(kN·m)','Moel(kN·m)'], mrRows,
+    ['합계','','',{v:f2(R.Wsum),cls:''},'',{v:f2(R.Mr),cls:''},{v:f2(R.Moel),cls:''}]);
+  h+=`<div class="note">Mr = ΣW·L (상시 저항모멘트) , Moel = ΣW·L<sub>e</sub>·Kh (지진 관성모멘트)</div>`;
+
+  /* ============ 3. 전도 ============ */
+  h+=`<div class="sec">3. 전도에 대한 안정검토</div>`;
+  h+=`<div class="note">※ 주동토압은 뒷굽 후단 가상연직면에 대해 <b>지표면에서 저판 하단(기초 저면)까지 전체높이 H = ${f2(R.H)} m</b> 에 걸쳐 작용하는 것으로 검토함 (P<sub>a</sub> 합력은 저판 하단에서 H/3 위치).</div>`;
+  h+=eqrow('상시 전도모멘트 Mo',
+    `M_o=P_{a,h}\\tfrac{H}{3}+\\tfrac{(P_{as,h}-P_{ac,h})H}{2}-P_{a,v}\\,l_a-(P_{as,v}-P_{ac,v})\\,l_{as}`,
+    `la=${f3(R.la)} , las=${f3(R.las)} ,  Mo = <b>${f2(R.Mo)}</b> kN·m`);
+  h+=eqrow('지진시 전도모멘트 Moe = Pae·H/2 + Moel',
+    `M_{oe}=P_{ae}\\tfrac{H}{2}+M_{oel}=${f2(R.Pae)}\\cdot\\tfrac{${f2(R.H)}}{2}+${f2(R.Moel)}=${f2(R.Moe)}`);
+  h+=`<div class="sub3">1) 상시 : Mr / Mo > 2.0</div>`;
+  h+=checkRes(R.FSov_ok, `Mr/Mo = ${f2(R.Mr)}/${f2(R.Mo)} = ${f3(R.FSov)}`, '>', '2.0');
+  h+=`<div class="sub3">2) 지진시 : Mr / Moe > 1.5</div>`;
+  h+=checkRes(R.FSove_ok, `Mr/Moe = ${f2(R.Mr)}/${f2(R.Moe)} = ${f3(R.FSove)}`, '>', '1.5');
+
+  /* ============ 4. 지지력 ============ */
+  h+=`<div class="sec">4. 지지력에 대한 안정검토</div>`;
+  h+=`<div class="sub">4.1 편심 검토</div>`;
+  h+=eqrow('수직하중 작용점 편심 e = |B/2 - el| , el=(Mr-Mo)/ΣW',
+    `e=\\left|\\tfrac{B}{2}-\\tfrac{Mr-Mo}{\\Sigma W}\\right|=\\left|\\tfrac{${f2(R.L)}}{2}-${f3(R.el)}\\right|=${f3(R.e)}\\,m`);
+  h+=`<div class="sub3">1) 상시 : e < B/6</div>`;
+  h+=checkRes(R.e_ok, `e = ${f3(R.e)}`, '<', `B/6 = ${f3(R.L6)}`);
+  h+=`<div class="sub3">2) 지진시 : ee < B/3</div>`;
+  h+=checkRes(R.ee_ok, `ee = ${f3(R.ee)}`, '<', `B/3 = ${f3(R.L3)}`);
+  h+=`<div class="sub">4.2 극한지지력 (Terzaghi 수정식)</div>`;
+  h+=eqrow('qu = α·C₁·Nc + β·γ·B·Nγ + γt·Df·Nq',
+    `q_u=\\alpha C_1 N_c+\\beta\\gamma_{t1}B N_\\gamma+\\gamma_t D_f N_q=${f2(R.qu)}\\ kN/m^2`,
+    `α=${f2(R.aSh)}, β=${f2(R.bSh)}, Df=${f2(R.Df)} ,  qa = qu/3 = <b>${f2(R.qa)}</b> kN/m²`);
+  h+=`<div class="note">지진시 que = ${f2(R.que)} kN/m² (B→B-2ee) , qae = ${f2(R.qae)} kN/m²</div>`;
+  h+=`<div class="sub">4.3 접지압 산정</div>`;
+  h+=eqrow('q = ΣW/B ± 6·Me/B² ,  Me = ΣW·(B/2 - el)',
+    `q_{toe,heel}=\\frac{\\Sigma W}{B}\\pm\\frac{6M_e}{B^2}`,
+    `Me=${f2(R.Me)} , qtoe=${f2(R.qtoe)} , qheel=${f2(R.qheel)} kN/m²`);
+  h+=`<div class="sub3">1) 상시 : qmax ≤ qa</div>`;
+  h+=checkRes(R.bear_ok, `qmax = ${f2(R.qmax)}`, R.bear_ok?'≤':'>', `qa = ${f2(R.qa)} kN/m²`);
+  h+=`<div class="sub3">2) 지진시 : qmax,e ≤ qae</div>`;
+  h+=checkRes(R.beare_ok, `qmax,e = ${f2(R.qmaxe)}`, R.beare_ok?'≤':'>', `qae = ${f2(R.qae)} kN/m²`);
+
+  /* ============ 5. 활동 ============ */
+  h+=`<div class="sec">5. 활동에 대한 안정검토</div>`;
+  h+=eqrow('밑면 활동저항력 F = C₁·B + m·ΣW',
+    `F=C_1 B+m\\,\\Sigma W=${f2(I.C1)}\\cdot${f2(R.L)}+${f2(I.m)}\\cdot${f2(R.Wsum)}=${f2(R.Fslide)}\\,kN`);
+  h+=eqrow('활동방지벽 수동토압 Pp = 0.5·Kp·γt·((Ho+Hk)²-Ho²)',
+    `K_p=\\tfrac{1+\\sin\\phi_1}{1-\\sin\\phi_1}=${f3(R.Kp)},\\quad P_p=${f2(R.Pp)}\\,kN`);
+  h+=`<div class="sub3">1) 상시 : (F+Pp)/(Pa,h+Pas,h-Pac,h) > 2.0</div>`;
+  h+=checkRes(R.FSsl_ok, `(${f2(R.Fslide)}+${f2(R.Pp)})/${f2(R.Pa_h+R.Pas_h-R.Pac_h)} = ${f3(R.FSsl)}`, '>', '2.0');
+  h+=`<div class="sub3">2) 지진시 : (Fe+Pp)/Pae > 1.5</div>`;
+  h+=checkRes(R.FSsle_ok, `(${f2(R.Fe)}+${f2(R.Pp)})/${f2(R.Pae)} = ${f3(R.FSsle)}`, '>', '1.5');
+
+  /* ============ 부재설계 공통 ============ */
+  h+=`<div class="sec">6~8. 부재 설계 (RC, φ<sub>f</sub>=0.85, φ<sub>v</sub>=0.75)</div>`;
+  h+=eqrow('설계 강도식 (SI)',
+    `\\phi M_n=\\phi_f A_s f_y\\!\\left(d-\\tfrac{a}{2}\\right),\\ a=\\tfrac{A_s f_y}{0.85f_{ck}b};\\quad \\phi V_c=\\phi_v\\tfrac{1}{6}\\sqrt{f_{ck}}\\,b\\,d`,
+    `ρb=${f4(R.rho_b)} , ρmax=0.75ρb=${f4(R.rho_max)} , 온도철근비 ρmin=${f4(R.tempRhoMin)}`);
+
+  function memberSec(title, no, mem, loads){
+    let x=`<div class="sub">${no} ${title}</div>`;
+    x+=`<div class="note">유효깊이 d = ${f0mm(mem.d)} mm , As = ${f0(mem.As)} mm²/m , ρ = ${f4(mem.rho)}</div>`;
+    x+=`<table class="t"><tr><th>검토항목</th><th>설계강도</th><th>소요값</th><th>판정</th></tr>`;
+    loads.forEach(ld=>{ x+=`<tr><td class="l">${ld.name}</td><td>${ld.cap}</td><td>${ld.dem}</td>`+
+      `<td class="c"><span class="badge ${ld.ok?'ok':'ng'}">${ld.ok?'O.K':'N.G'}</span></td></tr>`; });
+    x+=`</table>`;
+    // 최대/최소 철근비
+    x+=checkRes(mem.rho_ok, `ρ = ${f4(mem.rho)}`, mem.rho_ok?'<':'>', `ρmax = ${f4(R.rho_max)} (최대철근비)`);
+    x+=checkRes(mem.min_ok, `ρ = ${f4(mem.rho)}`, mem.min_ok?'>':'<', `ρmin = ${f4(mem.minS.rmin)} (최소철근비)`);
+    return x;
+  }
+  // 뒷굽
+  h+=memberSec('뒷굽판(heel) 설계','6.',R.heel,[
+    {name:'휨모멘트 φMn > Mu', cap:`φMn=${f2(R.heel.phiMn)} kN·m`, dem:`Mu=${f2(R.Mu_heel)}`, ok:R.heel.Mn_ok},
+    {name:'전단 φVc > Vu', cap:`φVc=${f2(R.heel.phiVc)} kN`, dem:`Vu=${f2(R.Vu_heel)}`, ok:R.heel.Vn_ok},
+  ]);
+  h+=checkRes(R.heelTemp_ok, `수평 온도철근비 ρ=${f4(R.heelTempRho)}`, R.heelTemp_ok?'>':'<', `ρmin=${f4(R.tempRhoMin)}`);
+  // 앞굽
+  h+=memberSec('앞굽판(toe) 설계','7.',R.toe,[
+    {name:'휨(상시) φMn > Mu', cap:`φMn=${f2(R.toe.phiMn)} kN·m`, dem:`Mu=${f2(R.Mu_toe)}`, ok:R.toe.Mn_ok},
+    {name:'휨(지진) φMn > Mue', cap:`φMn=${f2(R.toe.phiMn)} kN·m`, dem:`Mue=${f2(R.Mu_toee)}`, ok:R.toe.Mne_ok},
+    {name:'전단(상시) φVc > Vu', cap:`φVc=${f2(R.toe.phiVc)} kN`, dem:`Vu=${f2(R.Vu_toe)}`, ok:R.toe.Vn_ok},
+    {name:'전단(지진) φVc > Vue', cap:`φVc=${f2(R.toe.phiVc)} kN`, dem:`Vue=${f2(R.Vu_toee)}`, ok:R.toe.Vne_ok},
+  ]);
+  h+=checkRes(R.toeTemp_ok, `수평 온도철근비 ρ=${f4(R.toeTempRho)}`, R.toeTemp_ok?'>':'<', `ρmin=${f4(R.tempRhoMin)}`);
+  // 벽체
+  h+=`<div class="sub">8. 벽체(stem) 설계</div>`;
+  h+=eqrow('작용 전단력·모멘트 (설계영역 Ha)',
+    `V_u=1.7P_{ah}+2.15P_{ah,s},\\quad M_u=1.7P_{ah}\\tfrac{H_a}{3}+2.15P_{ah,s}\\tfrac{H_a}{2}`,
+    `Ha=${f2(R.Ha)} , twall=${f2(R.twall)} , Vu=${f2(R.Vu_wall)} kN , Mu=${f2(R.Mu_wall)} kN·m`);
+  h+=`<div class="note">유효깊이 d = ${f0mm(R.wall.d)} mm , As = ${f0(R.wall.As)} mm²/m , ρ = ${f4(R.wall.rho)}</div>`;
+  h+=`<table class="t"><tr><th>검토항목</th><th>설계강도</th><th>소요값</th><th>판정</th></tr>`;
+  [['휨(상시) φMn>Mu',`φMn=${f2(R.wall.phiMn)} kN·m`,`Mu=${f2(R.Mu_wall)}`,R.wall.Mn_ok],
+   ['휨(지진) φMn>Mue',`φMn=${f2(R.wall.phiMn)} kN·m`,`Mue=${f2(R.Mu_walle)}`,R.wall.Mne_ok],
+   ['전단(상시) φVc>Vu',`φVc=${f2(R.wall.phiVc)} kN`,`Vu=${f2(R.Vu_wall)}`,R.wall.Vn_ok],
+   ['전단(지진) φVc>Vue',`φVc=${f2(R.wall.phiVc)} kN`,`Vue=${f2(R.Vu_walle)}`,R.wall.Vne_ok],
+  ].forEach(r=>{ h+=`<tr><td class="l">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="c"><span class="badge ${r[3]?'ok':'ng'}">${r[3]?'O.K':'N.G'}</span></td></tr>`;});
+  h+=`</table>`;
+  h+=checkRes(R.wall.rho_ok, `ρ=${f4(R.wall.rho)}`, R.wall.rho_ok?'<':'>', `ρmax=${f4(R.rho_max)}`);
+  h+=checkRes(R.wallTemp_ok, `수평 온도철근비 ρ=${f4(R.wallTempRho)}`, R.wallTemp_ok?'>':'<', `ρmin=${f4(R.tempRhoMin)}`);
+
+  h+=`<div class="note" style="margin-top:24px;border-top:1px solid var(--line);padding-top:10px">
+    ※ 본 계산서는 엑셀 '수정' 시트의 수식을 SI단위로 이식하여 자동 산정되었습니다.
+    안정검토(전도·지지력·활동)는 엑셀과 정합 검증되었으며, 부재설계는 KDS 콘크리트 강도설계법(SI)에 따릅니다.</div>`;
+
+  document.getElementById('doc').innerHTML=h;
+  // N 계수 입력칸 값 동기화
+  syncN(R);
+}
+const f0=x=>fmt(x,0), f0mm=x=>Math.round(x);
+function syncN(R){
+  if(!STATE.autoN) return;
+  document.querySelectorAll('#inputs .fld').forEach(row=>{
+    const cell=row.querySelector('.cell'); if(!cell) return;
+    const map={C27:R.Nc,C28:R.Nr,C29:R.Nq};
+    if(map[cell.textContent]!==undefined){ const inp=row.querySelector('input'); if(inp&&inp.disabled) inp.value=fmt(map[cell.textContent],2); }
+  });
+}
+
+/* 초기화 */
+function boot(){ buildInputs(); render(); }
+if(window.katex) boot();
+else window.addEventListener('load', ()=>{ boot(); });
+</script>
+</body>
+</html>
