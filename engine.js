@@ -48,15 +48,15 @@
     F93: 0,    // 활동방지벽 폭
     heelHaunchW: 0.3,  // 뒷굽 헌치 폭 (스템 접합부 국부 헌치; 높이는 J85)
     heelEdgeH: 0,      // 뒷굽 중간부 경사 높이 (기초 끝→헌치, 앞굽 B85의 뒷굽판)
-    // 1.7 철근 (단면적 mm², 간격 mm)
-    wallMainA: 127, wallMainS: 300,       // 벽체 수직 주철근 (I119,H118)
-    wallHorA1: 127, wallHorS1: 300,       // 벽체 수평 (I113,H112)
-    wallHorA2: 127, wallHorS2: 300,       // 벽체 수평 (I116,H115)
-    heelMainA: 254, heelMainS: 300,       // 뒷굽 주철근 상부 (H133,G132)
-    baseHorA1: 254, baseHorS1: 300,       // 저판 수평 상 (I138,H137)
-    baseHorA2: 254, baseHorS2: 300,       // 저판 수평 하 (H143,H142)
-    toeMainA: 254, toeMainS: 300,         // 앞굽 주철근 (I150,H149)
-    toeHorA: 254, toeHorS: 300,           // 앞굽 수평 (E152,D151)
+    // 1.7 철근 (직경 Dxx, 간격 mm) — 공칭단면적은 직경으로부터 자동 산정. 다발은 'D13+D13'
+    wallMainD: 'D13', wallMainS: 300,        // 벽체 수직 주철근 (F118 D13@300)
+    wallHorD1: 'D13', wallHorS1: 300,        // 벽체 수평 (F112 D13@300)
+    wallHorD2: 'D13', wallHorS2: 300,        // 벽체 수평 (F115 D13@300)
+    heelMainD: 'D13+D13', heelMainS: 300,    // 뒷굽 주철근 상부 (E132 D13+D13@300)
+    baseHorD1: 'D13+D13', baseHorS1: 300,    // 저판 수평 상 (F137 D13+D13@300)
+    baseHorD2: 'D13+D13', baseHorS2: 300,    // 저판 수평 하 (F142 D13+D13@300)
+    toeMainD: 'D13+D13', toeMainS: 300,      // 앞굽 주철근 (F149 D13+D13@300)
+    toeHorD: 'D13+D13', toeHorS: 300,        // 앞굽 수평 (B151 D13+D13@300)
   };
 
   // 표.2 내부마찰각에 따른 지지력계수 (Nc는 f1, Nr은 f1, Nq는 f)
@@ -83,6 +83,20 @@
   const bearingNq = phi => interpCol(phi, 3);
 
   const OK = b => (b ? 'O.K' : 'N.G');
+
+  // KS D 3504 이형철근 공칭단면적 (mm²) — 직경 Dxx → 단면적
+  const NOMINAL = {10:71.33, 13:126.7, 16:198.6, 19:286.5, 22:387.1, 25:506.7,
+                   29:642.4, 32:794.2, 35:956.6, 38:1140, 41:1340, 43:1452, 51:2027, 57:2579};
+  // 철근 표기('D13', 'D13+D13', '13' 등)로부터 공칭단면적 합 [mm²]
+  function barArea(spec){
+    if(spec==null || spec==='') return 0;
+    return String(spec).split('+').reduce((sum,tok)=>{
+      const mtc = String(tok).match(/(\d+(?:\.\d+)?)/);
+      if(!mtc) return sum;
+      const d = parseFloat(mtc[1]);
+      return sum + (NOMINAL[d] != null ? NOMINAL[d] : Math.PI*d*d/4);  // 비표준 직경은 π d²/4
+    }, 0);
+  }
 
   function calc(I) {
     const R = {};
@@ -275,10 +289,11 @@
     const rho_b = 0.85*fck*beta1*600/(fy*(600+fy));
     const rho_max = 0.75*rho_b;
     R.beta1=beta1; R.rho_b=rho_b; R.rho_max=rho_max;
-    // 부재 설계 헬퍼: d[m], 철근면적 Abar[mm²], 간격 s[mm]
-    function member(d_m, Abar, s, Mu, Mue, Vu, Vue) {
+    // 부재 설계 헬퍼: d[m], 철근표기 bar('D13'/'D13+D13'), 간격 s[mm]
+    function member(d_m, bar, s, Mu, Mue, Vu, Vue) {
       const b = 1000, d = d_m*1000;                 // mm
-      const As = Abar*1000/s;                        // mm²/m
+      const Abar = barArea(bar);                     // 공칭단면적(간격당) mm²
+      const As = Abar*1000/s;                        // 사용철근량 mm²/m
       const rho = As/(b*d);
       const a = As*fy/(0.85*fck*b);                  // mm
       const phiMn = 0.85*As*fy*(d - a/2)/1e6;        // kN·m
@@ -291,7 +306,7 @@
         const r1 = 0.25*sqrt(fck)/fy, r2 = 1.4/fy, r3 = 4/3*rreq;
         return { Rn, rreq, r1, r2, r3, rmin: Math.min(Math.max(r1,r2), r3) };
       }
-      const out = { d, b, As, rho, a, phiMn, phiVc,
+      const out = { d, b, bar, Abar, s, As, rho, a, phiMn, phiVc,
         rho_ok: rho < rho_max,
         Mn_ok: phiMn > Mu, Mne_ok: Mue==null ? null : phiMn > Mue,
         Vn_ok: phiVc > Vu, Vne_ok: Vue==null ? null : phiVc > Vue,
@@ -330,10 +345,10 @@
     Vu_heel += PsHeel;  // 표면재하 전단에는 포함(엑셀 E530), 모멘트에는 미포함(G530)
     R.PsHeel=PsHeel; R.Vu_heel=Vu_heel; R.Mu_heel=Mu_heel;
     const d_heel = J85 + J87 + HE - dt;
-    R.heel = member(d_heel, g('heelMainA'), g('heelMainS'), Mu_heel, null, Vu_heel, null);
+    R.heel = member(d_heel, I.heelMainD, g('heelMainS'), Mu_heel, null, Vu_heel, null);
     // 뒷굽 수평 온도철근비
     const dH = (J85+J87+J87)/2 - dt;
-    R.heelTempRho = g('baseHorA1')/(g('baseHorS1')*dH*1000) + g('baseHorA2')/(g('baseHorS2')*dH*1000);
+    R.heelTempRho = barArea(I.baseHorD1)/(g('baseHorS1')*dH*1000) + barArea(I.baseHorD2)/(g('baseHorS2')*dH*1000);
     R.tempRhoMin = fy>400 ? 0.002*400/fy : 0.002;
     R.heelTemp_ok = R.heelTempRho > R.tempRhoMin;
 
@@ -370,9 +385,9 @@
     const Mu_toee = toe5e*arm5 + toe6e*arm6e - sumCMe;
     R.Vu_toee=Vu_toee; R.Mu_toee=Mu_toee;
     const d_toe = B85 + B87 - dt;
-    R.toe = member(d_toe, g('toeMainA'), g('toeMainS'), Mu_toe, Mu_toee, Vu_toe, Vu_toee);
+    R.toe = member(d_toe, I.toeMainD, g('toeMainS'), Mu_toe, Mu_toee, Vu_toe, Vu_toee);
     const dT = (B87+B85+B87)/2 - dt;
-    R.toeTempRho = g('toeHorA')/(g('toeHorS')*dT*1000) + g('baseHorA2')/(g('baseHorS2')*dT*1000);
+    R.toeTempRho = barArea(I.toeHorD)/(g('toeHorS')*dT*1000) + barArea(I.baseHorD2)/(g('baseHorS2')*dT*1000);
     R.toeTemp_ok = R.toeTempRho > R.tempRhoMin;
 
     // ---- 8. 벽체 ----
@@ -394,9 +409,9 @@
     const Mu_walle = 1.0*Pah_walle*Ha/2;
     R.Vu_wall=Vu_wall; R.Vu_walle=Vu_walle; R.Mu_wall=Mu_wall; R.Mu_walle=Mu_walle;
     const d_wall = twall - dtw;
-    R.wall = member(d_wall, g('wallMainA'), g('wallMainS'), Mu_wall, Mu_walle, Vu_wall, Vu_walle);
+    R.wall = member(d_wall, I.wallMainD, g('wallMainS'), Mu_wall, Mu_walle, Vu_wall, Vu_walle);
     const dW = twall - dtw;
-    R.wallTempRho = g('wallHorA2')/(g('wallHorS2')*dW*1000) + g('wallHorA1')/(g('wallHorS1')*dW*1000);
+    R.wallTempRho = barArea(I.wallHorD2)/(g('wallHorS2')*dW*1000) + barArea(I.wallHorD1)/(g('wallHorS1')*dW*1000);
     R.wallTemp_ok = R.wallTempRho > R.tempRhoMin;
 
     return R;
