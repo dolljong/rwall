@@ -33,10 +33,10 @@
     F66: 0.2,  // 벽체 배면(뒷굽측) 구배 폭 a
     B76: 4.7,  // 벽체 높이(앞굽측)
     J76: 4.8,  // 벽체 높이(뒷굽측) = Ha
-    C79: 0.2,  // 앞굽 선단부 폭
+    C79: 0.7,  // 앞굽 선단부 폭 (앞굽판 총폭 1.0m = C79+D79)
     D79: 0.3,  // 앞굽 헌치부 폭
     F79: 0,    // 벽체~뒷굽 사이 간격
-    G79: 1.0,  // 뒷굽 폭
+    G79: 2.5,  // 뒷굽 폭 (뒷굽판 총폭 2.5m = F79+G79)
     B84: 0.3,  // 앞굽 헌치 높이
     J84: 0,    // 뒷굽측 상단 여유
     B85: 0,    // 앞굽 중간부 높이
@@ -48,15 +48,15 @@
     F93: 0,    // 활동방지벽 폭
     heelHaunchW: 0.3,  // 뒷굽 헌치 폭 (스템 접합부 국부 헌치; 높이는 J85)
     heelEdgeH: 0,      // 뒷굽 중간부 경사 높이 (기초 끝→헌치, 앞굽 B85의 뒷굽판)
-    // 1.7 철근 (직경 Dxx, 간격 mm) — 공칭단면적은 직경으로부터 자동 산정. 다발은 'D13+D13'
-    wallMainD: 'D13', wallMainS: 300,        // 벽체 수직 주철근 (F118 D13@300)
-    wallHorD1: 'D13', wallHorS1: 300,        // 벽체 수평 (F112 D13@300)
-    wallHorD2: 'D13', wallHorS2: 300,        // 벽체 수평 (F115 D13@300)
-    heelMainD: 'D13+D13', heelMainS: 300,    // 뒷굽 주철근 상부 (E132 D13+D13@300)
-    baseHorD1: 'D13+D13', baseHorS1: 300,    // 저판 수평 상 (F137 D13+D13@300)
-    baseHorD2: 'D13+D13', baseHorS2: 300,    // 저판 수평 하 (F142 D13+D13@300)
-    toeMainD: 'D13+D13', toeMainS: 300,      // 앞굽 주철근 (F149 D13+D13@300)
-    toeHorD: 'D13+D13', toeHorS: 300,        // 앞굽 수평 (B151 D13+D13@300)
+    // 1.7 철근 (직경 Dxx, 간격 mm) — 공칭단면적은 직경으로부터 자동 산정. 다발은 'D22+D22'
+    wallMainD: 'D22', wallMainS: 300,        // 벽체 수직 주철근
+    wallHorD1: 'D22', wallHorS1: 300,        // 벽체 수평
+    wallHorD2: 'D22', wallHorS2: 300,        // 벽체 수평
+    heelMainD: 'D22+D22', heelMainS: 300,    // 뒷굽 주철근 상부
+    baseHorD1: 'D22+D22', baseHorS1: 300,    // 저판 수평 상
+    baseHorD2: 'D22+D22', baseHorS2: 300,    // 저판 수평 하
+    toeMainD: 'D22+D22', toeMainS: 300,      // 앞굽 주철근
+    toeHorD: 'D22+D22', toeHorS: 300,        // 앞굽 수평
   };
 
   // 표.2 내부마찰각에 따른 지지력계수 (Nc는 f1, Nr은 f1, Nq는 f)
@@ -288,7 +288,7 @@
     const beta1 = fck<=28 ? 0.85 : Math.max(0.85 - 0.007*(fck-28), 0.65);
     const rho_b = 0.85*fck*beta1*600/(fy*(600+fy));
     const rho_max = 0.75*rho_b;
-    R.beta1=beta1; R.rho_b=rho_b; R.rho_max=rho_max;
+    R.beta1=beta1; R.rho_b=rho_b; R.rho_max=rho_max; R.fck=fck; R.fy=fy;
     // 부재 설계 헬퍼: d[m], 철근표기 bar('D13'/'D13+D13'), 간격 s[mm]
     function member(d_m, bar, s, Mu, Mue, Vu, Vue) {
       const b = 1000, d = d_m*1000;                 // mm
@@ -417,7 +417,7 @@
     return R;
   }
 
-  const API = { DEFAULTS, calc, OK, bearingNc, bearingNr, bearingNq, BC_TABLE };
+  const API = { DEFAULTS, calc, OK, bearingNc, bearingNr, bearingNq, BC_TABLE, barArea };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.RWALL = API;
 })(typeof window !== 'undefined' ? window : this);

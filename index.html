@@ -53,6 +53,16 @@
   .sub3{margin:12px 0 4px;font-size:13px;font-weight:700;color:var(--ink)}
   .note{color:var(--muted);font-size:12px;margin:2px 0 8px}
   .eqrow{margin:8px 0;padding:8px 12px;background:#f8fafc;border:1px solid #eef1f6;border-radius:6px}
+  details.calc{margin:6px 0 12px}
+  details.calc>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--accent2,#2563eb);padding:4px 0;list-style:none}
+  details.calc>summary::-webkit-details-marker{display:none}
+  details.calc>summary::before{content:"▸ ";font-size:11px}
+  details.calc[open]>summary::before{content:"▾ "}
+  pre.calc-text{font-family:"Consolas","Courier New",monospace;font-size:12px;line-height:1.55;
+    white-space:pre;overflow-x:auto;padding:14px 16px;background:#fbfcfe;color:var(--ink);
+    border:1px solid var(--line);border-radius:6px;margin:6px 0 0}
+  pre.calc-text .ok{color:#0a7a34;font-weight:700}
+  pre.calc-text .ng{color:#c0271c;font-weight:700}
   .eqrow .lab{font-size:12px;color:var(--muted);margin-bottom:3px}
   .eqrow .kt{overflow-x:auto;padding:2px 0}
   .eqrow .num{color:var(--accent2);font-size:12px;margin-top:4px;font-family:"Consolas",monospace}
@@ -150,10 +160,10 @@
     F66: 0.2,  // 벽체 배면(뒷굽측) 구배 폭 a
     B76: 4.7,  // 벽체 높이(앞굽측)
     J76: 4.8,  // 벽체 높이(뒷굽측) = Ha
-    C79: 0.2,  // 앞굽 선단부 폭
+    C79: 0.7,  // 앞굽 선단부 폭 (앞굽판 총폭 1.0m = C79+D79)
     D79: 0.3,  // 앞굽 헌치부 폭
     F79: 0,    // 벽체~뒷굽 사이 간격
-    G79: 1.0,  // 뒷굽 폭
+    G79: 2.5,  // 뒷굽 폭 (뒷굽판 총폭 2.5m = F79+G79)
     B84: 0.3,  // 앞굽 헌치 높이
     J84: 0,    // 뒷굽측 상단 여유
     B85: 0,    // 앞굽 중간부 높이
@@ -165,15 +175,15 @@
     F93: 0,    // 활동방지벽 폭
     heelHaunchW: 0.3,  // 뒷굽 헌치 폭 (스템 접합부 국부 헌치; 높이는 J85)
     heelEdgeH: 0,      // 뒷굽 중간부 경사 높이 (기초 끝→헌치, 앞굽 B85의 뒷굽판)
-    // 1.7 철근 (직경 Dxx, 간격 mm) — 공칭단면적은 직경으로부터 자동 산정. 다발은 'D13+D13'
-    wallMainD: 'D13', wallMainS: 300,        // 벽체 수직 주철근 (F118 D13@300)
-    wallHorD1: 'D13', wallHorS1: 300,        // 벽체 수평 (F112 D13@300)
-    wallHorD2: 'D13', wallHorS2: 300,        // 벽체 수평 (F115 D13@300)
-    heelMainD: 'D13+D13', heelMainS: 300,    // 뒷굽 주철근 상부 (E132 D13+D13@300)
-    baseHorD1: 'D13+D13', baseHorS1: 300,    // 저판 수평 상 (F137 D13+D13@300)
-    baseHorD2: 'D13+D13', baseHorS2: 300,    // 저판 수평 하 (F142 D13+D13@300)
-    toeMainD: 'D13+D13', toeMainS: 300,      // 앞굽 주철근 (F149 D13+D13@300)
-    toeHorD: 'D13+D13', toeHorS: 300,        // 앞굽 수평 (B151 D13+D13@300)
+    // 1.7 철근 (직경 Dxx, 간격 mm) — 공칭단면적은 직경으로부터 자동 산정. 다발은 'D22+D22'
+    wallMainD: 'D22', wallMainS: 300,        // 벽체 수직 주철근
+    wallHorD1: 'D22', wallHorS1: 300,        // 벽체 수평
+    wallHorD2: 'D22', wallHorS2: 300,        // 벽체 수평
+    heelMainD: 'D22+D22', heelMainS: 300,    // 뒷굽 주철근 상부
+    baseHorD1: 'D22+D22', baseHorS1: 300,    // 저판 수평 상
+    baseHorD2: 'D22+D22', baseHorS2: 300,    // 저판 수평 하
+    toeMainD: 'D22+D22', toeMainS: 300,      // 앞굽 주철근
+    toeHorD: 'D22+D22', toeHorS: 300,        // 앞굽 수평
   };
 
   // 표.2 내부마찰각에 따른 지지력계수 (Nc는 f1, Nr은 f1, Nq는 f)
@@ -405,7 +415,7 @@
     const beta1 = fck<=28 ? 0.85 : Math.max(0.85 - 0.007*(fck-28), 0.65);
     const rho_b = 0.85*fck*beta1*600/(fy*(600+fy));
     const rho_max = 0.75*rho_b;
-    R.beta1=beta1; R.rho_b=rho_b; R.rho_max=rho_max;
+    R.beta1=beta1; R.rho_b=rho_b; R.rho_max=rho_max; R.fck=fck; R.fy=fy;
     // 부재 설계 헬퍼: d[m], 철근표기 bar('D13'/'D13+D13'), 간격 s[mm]
     function member(d_m, bar, s, Mu, Mue, Vu, Vue) {
       const b = 1000, d = d_m*1000;                 // mm
@@ -871,6 +881,85 @@ function tbl(head, rows, totRow){
   return h+'</table>';
 }
 
+/* ===== 철근량 산정 과정(강도설계법) 텍스트 — kcsc RC단면검토 출력양식 참고 ===== */
+function _esc(s){ return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function _dw(s){ let w=0; for(const c of s){ const u=c.codePointAt(0);
+  w += ((u>=0x1100&&u<=0x115F)||(u>=0x2E80&&u<=0xA4CF)||(u>=0xAC00&&u<=0xD7A3)||(u>=0xF900&&u<=0xFAFF)||(u>=0xFF00&&u<=0xFF60)) ? 2 : 1; }
+  return w; }
+function _ctr(s,w){ const p=Math.max(0,Math.floor((w-_dw(s))/2)); return ' '.repeat(p)+s; }
+function _J(ok){ return ok ? '<span class="ok">∴ O.K</span>' : '<span class="ng">∴ N.G</span>'; }
+// mem: member() 결과, name: 부재명, R: calc 결과
+function rebarProcess(name, mem, R){
+  const W=60, fck=R.fck, fy=R.fy, b=mem.b, d=mem.d, s=mem.s;
+  const seis = mem.Mue!=null;
+  const toks = String(mem.bar).split('+');
+  const abreak = toks.length>1 ? toks.map(t=>fmt(barArea(t),1)).join(' + ')+' = ' : '';
+  const Rn=mem.minS.Rn, rreq=mem.minS.rreq;
+  const Asreq = isFinite(rreq)? rreq*b*d : Infinity;
+  const AsreqStr = isFinite(Asreq)? fmt(Asreq,1)+' mm²/m' : '∞ (단면 부족)';
+  const Asmin = mem.minS.rmin*b*d, Asmax = R.rho_max*b*d, c = mem.a/R.beta1;
+  const sf = mem.Mu>0 ? mem.phiMn/mem.Mu : 0;
+  const L=[];
+  L.push('='.repeat(W));
+  L.push(_ctr(`${name} 철근량 산정 (강도설계법)`, W));
+  L.push('='.repeat(W));
+  L.push('');
+  L.push('1) 설계조건');
+  L.push(`   fck = ${fmt(fck,0)} MPa,  fy = ${fmt(fy,0)} MPa,  φf = 0.85,  φv = 0.75`);
+  L.push(`   b = ${fmt(b,0)} mm,  d = ${fmt(d,0)} mm   (d = 부재두께 − 피복)`);
+  L.push(`   Mu = ${fmt(mem.Mu,2)} kN·m` + (seis?`,  Mue = ${fmt(mem.Mue,2)} kN·m`:'')
+       + `,  Vu = ${fmt(mem.Vu,2)} kN` + (seis?`,  Vue = ${fmt(mem.Vue,2)} kN`:''));
+  L.push('');
+  L.push('2) 사용철근량 산정  (직경 → 공칭단면적 → 사용철근량)');
+  L.push(`   배근       : ${_esc(mem.bar)} @ ${fmt(s,0)} mm`);
+  L.push(`   공칭단면적  : Abar = ${abreak}${fmt(mem.Abar,1)} mm²  (간격당, KS D 3504)`);
+  L.push('   As = Abar × 1000 / s');
+  L.push(`      = ${fmt(mem.Abar,1)} × 1000 / ${fmt(s,0)} = ${fmt(mem.As,1)} mm²/m`);
+  L.push(`   ρ  = As /(b·d) = ${fmt(mem.As,1)} /(${fmt(b,0)}×${fmt(d,0)}) = ${fmt(mem.rho,5)}`);
+  L.push('');
+  L.push('3) 필요철근량 (Asreq, 소요모멘트로부터)');
+  L.push(`   Rn   = Mu /(φf·b·d²) = ${fmt(Rn,3)} MPa`);
+  L.push(`   ρreq = 0.85·fck/fy·(1 − √(1 − 2Rn/(0.85fck))) = ${isFinite(rreq)?fmt(rreq,5):'—'}`);
+  L.push(`   Asreq = ρreq·b·d = ${AsreqStr}`);
+  const reqOk = mem.As>=Asreq;
+  L.push(`   As = ${fmt(mem.As,1)} ${reqOk?'≥':'<'} Asreq = ${isFinite(Asreq)?fmt(Asreq,1):'∞'}   ${_J(reqOk)}`);
+  if(seis){
+    const rreqE=mem.minSe.rreq, AsreqE=isFinite(rreqE)?rreqE*b*d:Infinity, reqOkE=mem.As>=AsreqE;
+    L.push(`   [지진] Asreq,E = ${isFinite(AsreqE)?fmt(AsreqE,1)+' mm²/m':'∞'} ,  As ${reqOkE?'≥':'<'} Asreq,E   ${_J(reqOkE)}`);
+  }
+  L.push('');
+  L.push('4) 철근량 한계 검토');
+  L.push(`   ρmin = min[ max(0.25√fck/fy, 1.4/fy), (4/3)ρreq ]`);
+  L.push(`        = min[ max(${fmt(mem.minS.r1,5)}, ${fmt(mem.minS.r2,5)}), ${isFinite(mem.minS.r3)?fmt(mem.minS.r3,5):'∞'} ] = ${fmt(mem.minS.rmin,5)}`);
+  L.push(`   As,min = ρmin·b·d = ${fmt(Asmin,1)} mm²/m`);
+  L.push(`   ρ = ${fmt(mem.rho,5)} ${mem.min_ok?'≥':'<'} ρmin = ${fmt(mem.minS.rmin,5)}   ${_J(mem.min_ok)}`);
+  L.push(`   ρb   = 0.85·β1·(fck/fy)·600/(600+fy) = ${fmt(R.rho_b,5)}   (β1 = ${fmt(R.beta1,3)})`);
+  L.push(`   ρmax = 0.75ρb = ${fmt(R.rho_max,5)} ,  As,max = ${fmt(Asmax,1)} mm²/m`);
+  L.push(`   ρ = ${fmt(mem.rho,5)} ${mem.rho_ok?'≤':'>'} ρmax = ${fmt(R.rho_max,5)}   ${_J(mem.rho_ok)}`);
+  L.push('');
+  L.push('5) 등가응력블록 깊이');
+  L.push('   a = As·fy /(0.85·fck·b)');
+  L.push(`     = ${fmt(mem.As,1)}×${fmt(fy,0)} /(0.85×${fmt(fck,0)}×${fmt(b,0)}) = ${fmt(mem.a,2)} mm`);
+  L.push(`   c = a/β1 = ${fmt(mem.a,2)}/${fmt(R.beta1,3)} = ${fmt(c,2)} mm`);
+  L.push('');
+  L.push('6) 설계휨강도 검토');
+  L.push('   φMn = φf·As·fy·(d − a/2)');
+  L.push(`       = 0.85×${fmt(mem.As,1)}×${fmt(fy,0)}×(${fmt(d,0)} − ${fmt(mem.a,2)}/2)`);
+  L.push(`       = ${fmt(mem.phiMn,2)} kN·m  ${mem.Mn_ok?'≥':'<'} Mu = ${fmt(mem.Mu,2)}   ${_J(mem.Mn_ok)}  [S.F = ${fmt(sf,2)}]`);
+  if(seis){
+    L.push(`   [지진] φMn = ${fmt(mem.phiMn,2)} ${mem.Mne_ok?'≥':'<'} Mue = ${fmt(mem.Mue,2)}   ${_J(mem.Mne_ok)}`);
+  }
+  L.push('');
+  L.push('7) 설계전단강도 검토');
+  L.push('   φVc = φv·(1/6)·√fck·b·d');
+  L.push(`       = 0.75×(1/6)×√${fmt(fck,0)}×${fmt(b,0)}×${fmt(d,0)}`);
+  L.push(`       = ${fmt(mem.phiVc,2)} kN  ${mem.Vn_ok?'≥':'<'} Vu = ${fmt(mem.Vu,2)}   ${_J(mem.Vn_ok)}`);
+  if(seis){
+    L.push(`   [지진] φVc = ${fmt(mem.phiVc,2)} ${mem.Vne_ok?'≥':'<'} Vue = ${fmt(mem.Vue,2)}   ${_J(mem.Vne_ok)}`);
+  }
+  return `<details class="calc"><summary>철근량 산정 과정 (강도설계법)</summary><pre class="calc-text">${L.join('\n')}</pre></details>`;
+}
+
 function render(){
   const I=STATE, R=calc(I);
   let h='';
@@ -1013,6 +1102,7 @@ function render(){
     // 최대/최소 철근비
     x+=checkRes(mem.rho_ok, `ρ = ${f4(mem.rho)}`, mem.rho_ok?'<':'>', `ρmax = ${f4(R.rho_max)} (최대철근비)`);
     x+=checkRes(mem.min_ok, `ρ = ${f4(mem.rho)}`, mem.min_ok?'>':'<', `ρmin = ${f4(mem.minS.rmin)} (최소철근비)`);
+    x+=rebarProcess(title.replace(/\s*설계$/,''), mem, R);
     return x;
   }
   // 뒷굽
@@ -1043,6 +1133,7 @@ function render(){
   ].forEach(r=>{ h+=`<tr><td class="l">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="c"><span class="badge ${r[3]?'ok':'ng'}">${r[3]?'O.K':'N.G'}</span></td></tr>`;});
   h+=`</table>`;
   h+=checkRes(R.wall.rho_ok, `ρ=${f4(R.wall.rho)}`, R.wall.rho_ok?'<':'>', `ρmax=${f4(R.rho_max)}`);
+  h+=rebarProcess('벽체(stem)', R.wall, R);
   h+=checkRes(R.wallTemp_ok, `수평 온도철근비 ρ=${f4(R.wallTempRho)}`, R.wallTemp_ok?'>':'<', `ρmin=${f4(R.tempRhoMin)}`);
 
   h+=`<div class="note" style="margin-top:24px;border-top:1px solid var(--line);padding-top:10px">
