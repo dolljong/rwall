@@ -36,6 +36,15 @@
   .fld input:focus{outline:2px solid var(--accent);border-color:var(--accent)}
   .fld .u{font-size:11px;color:var(--muted)}
   .fld.txt input{text-align:left}
+  .fld.bar{grid-template-columns:1fr auto}
+  .barsel{display:flex;align-items:center;gap:5px;justify-content:flex-end}
+  .barsel select{width:auto;padding:4px 6px;text-align:left}
+  .barsel .u{font-size:11px;color:var(--muted);white-space:nowrap}
+  .rec{margin:6px 0 10px;padding:8px 12px;background:#fff7ed;border:1px solid #fdba74;border-radius:6px;font-size:12px;color:#9a3412;line-height:1.7}
+  .rec .g{color:#c0392b;font-weight:700}
+  .rec b{color:#7c2d12}
+  .rec .recbtn{margin-left:6px;padding:2px 10px;border:0;border-radius:4px;background:var(--accent);color:#fff;font-weight:700;font-size:11px;cursor:pointer}
+  .rec .recbtn:hover{filter:brightness(1.08)}
   .subh{font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 2px;text-transform:none;border-bottom:1px dashed var(--line);padding-bottom:2px}
   .btns{padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap}
   .btn{flex:1;padding:9px;border:0;border-radius:6px;font-weight:700;font-size:13px;cursor:pointer}
@@ -97,6 +106,7 @@
     .sec{-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body{background:#fff;font-size:11px}
     .sub,.res,.badge,th,.summary-badges .sb{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .rec .recbtn{display:none!important}
   }
   @media(max-width:820px){.app{grid-template-columns:1fr}.panel{position:static;height:auto}}
 </style>
@@ -143,7 +153,7 @@
   // 기본 입력값 (엑셀 '수정' 시트)
   const DEFAULTS = {
     // 프로젝트
-    name: '급류부_시점~종점구간',
+    name: '역T형5.5',
     // 1.2 재료
     fck: 24, fy: 400, gc: 25,
     // 1.3 지반 (뒷채움)
@@ -184,6 +194,10 @@
     baseHorD2: 'D22+D22', baseHorS2: 300,    // 저판 수평 하
     toeMainD: 'D22+D22', toeMainS: 300,      // 앞굽 주철근
     toeHorD: 'D22+D22', toeHorS: 300,        // 앞굽 수평
+    // 1.8 전단철근 (스터럽) — 직경 '없음'이면 φVs=0. Av=ab·1000/sx, φVs=φv·Av·fy·d/sy
+    wallShearD: '없음', wallShearSx: 200, wallShearSy: 200,  // 벽체 전단철근
+    heelShearD: '없음', heelShearSx: 200, heelShearSy: 200,  // 뒷굽 전단철근
+    toeShearD:  '없음', toeShearSx: 200,  toeShearSy: 200,   // 앞굽 전단철근
   };
 
   // 표.2 내부마찰각에 따른 지지력계수 (Nc는 f1, Nr은 f1, Nq는 f)
@@ -416,15 +430,28 @@
     const rho_b = 0.85*fck*beta1*600/(fy*(600+fy));
     const rho_max = 0.75*rho_b;
     R.beta1=beta1; R.rho_b=rho_b; R.rho_max=rho_max; R.fck=fck; R.fy=fy;
-    // 부재 설계 헬퍼: d[m], 철근표기 bar('D13'/'D13+D13'), 간격 s[mm]
-    function member(d_m, bar, s, Mu, Mue, Vu, Vue) {
+    // 전단철근 입력 → member() 전달용 객체 (직경 '없음'이면 null)
+    const shr = p => { const dd=I[p+'ShearD']; return (dd&&dd!=='없음'&&barArea(dd)>0)? {dia:dd, sx:g(p+'ShearSx'), sy:g(p+'ShearSy')} : null; };
+    // 부재 설계 헬퍼: d[m], 철근표기 bar('D13'/'D13+D13'), 간격 s[mm], shear{dia,sx,sy}
+    function member(d_m, bar, s, Mu, Mue, Vu, Vue, shear) {
       const b = 1000, d = d_m*1000;                 // mm
       const Abar = barArea(bar);                     // 공칭단면적(간격당) mm²
       const As = Abar*1000/s;                        // 사용철근량 mm²/m
       const rho = As/(b*d);
       const a = As*fy/(0.85*fck*b);                  // mm
       const phiMn = 0.85*As*fy*(d - a/2)/1e6;        // kN·m
-      const phiVc = 0.75*(1/6)*sqrt(fck)*b*d/1e3;     // kN
+      const phiVc = 0.75*(1/6)*sqrt(fck)*b*d/1e3;     // kN (콘크리트 전단강도)
+      // 전단철근 기여 (KDS 강도설계법: Vs = Av·fy·d/s), Av = 1m폭당 전단철근 단면적
+      let Av=0, phiVs=0, ab=0;
+      if (shear && shear.dia && shear.sx>0 && shear.sy>0) {
+        ab = barArea(shear.dia);                     // 전단철근 1가닥 공칭단면적 mm²
+        Av = ab*1000/shear.sx;                       // mm²/m (가로간격 sx당 다리수 환산)
+        phiVs = 0.75*Av*fy*d/shear.sy/1e3;           // kN
+      }
+      const phiVsMax = 0.75*(2/3)*sqrt(fck)*b*d/1e3;  // Vs 상한 (KDS)
+      const phiVsCapped = phiVs > phiVsMax;
+      if (phiVsCapped) phiVs = phiVsMax;
+      const phiVn = phiVc + phiVs;                    // 설계전단강도 φVn = φVc + φVs
       // 최소철근비
       function rmin(M) {
         const Rn = M*1e6/(0.85*b*d*d);               // MPa
@@ -433,10 +460,11 @@
         const r1 = 0.25*sqrt(fck)/fy, r2 = 1.4/fy, r3 = 4/3*rreq;
         return { Rn, rreq, r1, r2, r3, rmin: Math.min(Math.max(r1,r2), r3) };
       }
-      const out = { d, b, bar, Abar, s, As, rho, a, phiMn, phiVc,
+      const out = { d, b, bar, Abar, s, As, rho, a, phiMn, phiVc, phiVs, phiVn, Av, ab,
+        shear: (shear&&phiVs>0)? shear : null, phiVsMax, phiVsCapped,
         rho_ok: rho < rho_max,
         Mn_ok: phiMn > Mu, Mne_ok: Mue==null ? null : phiMn > Mue,
-        Vn_ok: phiVc > Vu, Vne_ok: Vue==null ? null : phiVc > Vue,
+        Vn_ok: phiVn > Vu, Vne_ok: Vue==null ? null : phiVn > Vue,
         Mu, Mue, Vu, Vue };
       out.minS = rmin(Mu);
       out.min_ok = rho > out.minS.rmin;
@@ -472,7 +500,7 @@
     Vu_heel += PsHeel;  // 표면재하 전단에는 포함(엑셀 E530), 모멘트에는 미포함(G530)
     R.PsHeel=PsHeel; R.Vu_heel=Vu_heel; R.Mu_heel=Mu_heel;
     const d_heel = J85 + J87 + HE - dt;
-    R.heel = member(d_heel, I.heelMainD, g('heelMainS'), Mu_heel, null, Vu_heel, null);
+    R.heel = member(d_heel, I.heelMainD, g('heelMainS'), Mu_heel, null, Vu_heel, null, shr('heel'));
     // 뒷굽 수평 온도철근비
     const dH = (J85+J87+J87)/2 - dt;
     R.heelTempRho = barArea(I.baseHorD1)/(g('baseHorS1')*dH*1000) + barArea(I.baseHorD2)/(g('baseHorS2')*dH*1000);
@@ -512,7 +540,7 @@
     const Mu_toee = toe5e*arm5 + toe6e*arm6e - sumCMe;
     R.Vu_toee=Vu_toee; R.Mu_toee=Mu_toee;
     const d_toe = B85 + B87 - dt;
-    R.toe = member(d_toe, I.toeMainD, g('toeMainS'), Mu_toe, Mu_toee, Vu_toe, Vu_toee);
+    R.toe = member(d_toe, I.toeMainD, g('toeMainS'), Mu_toe, Mu_toee, Vu_toe, Vu_toee, shr('toe'));
     const dT = (B87+B85+B87)/2 - dt;
     R.toeTempRho = barArea(I.toeHorD)/(g('toeHorS')*dT*1000) + barArea(I.baseHorD2)/(g('baseHorS2')*dT*1000);
     R.toeTemp_ok = R.toeTempRho > R.tempRhoMin;
@@ -536,7 +564,7 @@
     const Mu_walle = 1.0*Pah_walle*Ha/2;
     R.Vu_wall=Vu_wall; R.Vu_walle=Vu_walle; R.Mu_wall=Mu_wall; R.Mu_walle=Mu_walle;
     const d_wall = twall - dtw;
-    R.wall = member(d_wall, I.wallMainD, g('wallMainS'), Mu_wall, Mu_walle, Vu_wall, Vu_walle);
+    R.wall = member(d_wall, I.wallMainD, g('wallMainS'), Mu_wall, Mu_walle, Vu_wall, Vu_walle, shr('wall'));
     const dW = twall - dtw;
     R.wallTempRho = barArea(I.wallHorD2)/(g('wallHorS2')*dW*1000) + barArea(I.wallHorD1)/(g('wallHorS1')*dW*1000);
     R.wallTemp_ok = R.wallTempRho > R.tempRhoMin;
@@ -555,11 +583,15 @@
    숫자 포맷 / KaTeX 헬퍼
    ================================================================= */
 const {DEFAULTS, calc, BC_TABLE, barArea} = RWALL;
+// KS D 3504 표준 이형철근 직경 (mm) — 철근 선택 드롭다운 (D10~D32)
+const STD_BARS = [10,13,16,19,22,25,29,32];
 function fmt(x, d=3){
   if(x===null||x===undefined||!isFinite(x)) return '–';
   const n = Number(x);
   if(Math.abs(n)>=1e4) return n.toLocaleString('en-US',{maximumFractionDigits:1});
-  return n.toFixed(d).replace(/\.?0+$/,'') || '0';
+  let s = n.toFixed(d);
+  if(s.indexOf('.')>=0) s = s.replace(/\.?0+$/,'');   // 후행 0은 소수부에서만 제거
+  return s || '0';
 }
 const f2=x=>fmt(x,2), f3=x=>fmt(x,3), f1=x=>fmt(x,1), f4=x=>fmt(x,4);
 function K(tex){ try{return katex.renderToString(tex,{throwOnError:false,displayMode:false});}catch(e){return tex;} }
@@ -656,6 +688,20 @@ const SCHEMA = [
    {k:'toeHorD', l:'수평철근 직경', u:'', type:'text', bar:true},
    {k:'toeHorS', l:'수평철근 간격', u:'mm'},
  ]},
+ {t:'1.8 전단철근 (스터럽) — 필요시', open:false, f:[
+   {sub:'벽체 (미입력=φVs 0)'},
+   {k:'wallShearD', l:'전단철근 직경', shear:true},
+   {k:'wallShearSx', l:'가로간격 s<sub>x</sub>', u:'mm'},
+   {k:'wallShearSy', l:'세로간격 s<sub>y</sub>', u:'mm'},
+   {sub:'뒷굽판 (미입력=φVs 0)'},
+   {k:'heelShearD', l:'전단철근 직경', shear:true},
+   {k:'heelShearSx', l:'가로간격 s<sub>x</sub>', u:'mm'},
+   {k:'heelShearSy', l:'세로간격 s<sub>y</sub>', u:'mm'},
+   {sub:'앞굽판 (미입력=φVs 0)'},
+   {k:'toeShearD', l:'전단철근 직경', shear:true},
+   {k:'toeShearSx', l:'가로간격 s<sub>x</sub>', u:'mm'},
+   {k:'toeShearSy', l:'세로간격 s<sub>y</sub>', u:'mm'},
+ ]},
 ];
 
 let STATE = Object.assign({}, DEFAULTS);
@@ -678,6 +724,39 @@ function buildInputs(){
         cb.onchange=()=>{ STATE[fld.check]=cb.checked; render(); buildInputs(); };
         w.appendChild(cb); const sp=document.createElement('span'); sp.innerHTML=fld.l; w.appendChild(sp);
         b.appendChild(w); return;
+      }
+      // 전단철근 직경: '없음' + KS D 3504 표준 직경 드롭다운
+      if(fld.shear){
+        const row=document.createElement('div'); row.className='fld bar';
+        const lab=document.createElement('label'); lab.innerHTML=fld.l;
+        const wrap=document.createElement('div'); wrap.className='barsel';
+        const sel=document.createElement('select');
+        ['없음',...STD_BARS.map(d=>'D'+d)].forEach(v=>{ const o=document.createElement('option'); o.value=v; o.textContent=v; if(v===STATE[fld.k])o.selected=true; sel.appendChild(o); });
+        sel.onchange=()=>{ STATE[fld.k]=sel.value; render(); };
+        wrap.appendChild(sel);
+        row.appendChild(lab); row.appendChild(wrap); b.appendChild(row); return;
+      }
+      // 철근 직경: KS D 3504 표준 직경(D10~D32) 드롭다운 + 본수 선택 (다발 D22+D22 보존)
+      if(fld.bar){
+        const row=document.createElement('div'); row.className='fld bar';
+        const lab=document.createElement('label'); lab.innerHTML=fld.l;
+        const wrap=document.createElement('div'); wrap.className='barsel';
+        const toks=String(STATE[fld.k]||'').split('+').filter(Boolean);
+        let dia=(String(toks[0]||'D22').match(/\d+(?:\.\d+)?/)||['22'])[0];
+        if(!STD_BARS.map(String).includes(dia)) dia='22';
+        const cnt=Math.min(3,Math.max(1,toks.length||1));
+        const dsel=document.createElement('select');
+        STD_BARS.forEach(dd=>{ const o=document.createElement('option'); o.value=String(dd); o.textContent='D'+dd; if(String(dd)===dia)o.selected=true; dsel.appendChild(o); });
+        const csel=document.createElement('select');
+        [1,2,3].forEach(n=>{ const o=document.createElement('option'); o.value=String(n); o.textContent=n+'본'; if(n===cnt)o.selected=true; csel.appendChild(o); });
+        const u=document.createElement('span'); u.className='u';
+        const sync=()=>{ STATE[fld.k]=Array(+csel.value).fill('D'+dsel.value).join('+');
+          u.textContent=`= ${fmt(barArea(STATE[fld.k]),1)} mm²`; render(); };
+        STATE[fld.k]=Array(cnt).fill('D'+dia).join('+');   // 표준화하여 저장
+        u.textContent=`= ${fmt(barArea(STATE[fld.k]),1)} mm²`;
+        dsel.onchange=sync; csel.onchange=sync;
+        wrap.appendChild(dsel); wrap.appendChild(csel); wrap.appendChild(u);
+        row.appendChild(lab); row.appendChild(wrap); b.appendChild(row); return;
       }
       const row=document.createElement('div'); row.className='fld'+(fld.type==='text'?' txt':'');
       const lab=document.createElement('label'); lab.innerHTML=fld.l+(fld.c?` <span class="cell">${fld.c}</span>`:'');
@@ -952,14 +1031,100 @@ function rebarProcess(name, mem, R){
   L.push('');
   L.push('7) 설계전단강도 검토');
   L.push('   φVc = φv·(1/6)·√fck·b·d');
-  L.push(`       = 0.75×(1/6)×√${fmt(fck,0)}×${fmt(b,0)}×${fmt(d,0)}`);
-  L.push(`       = ${fmt(mem.phiVc,2)} kN  ${mem.Vn_ok?'≥':'<'} Vu = ${fmt(mem.Vu,2)}   ${_J(mem.Vn_ok)}`);
-  if(seis){
-    L.push(`   [지진] φVc = ${fmt(mem.phiVc,2)} ${mem.Vne_ok?'≥':'<'} Vue = ${fmt(mem.Vue,2)}   ${_J(mem.Vne_ok)}`);
+  L.push(`       = 0.75×(1/6)×√${fmt(fck,0)}×${fmt(b,0)}×${fmt(d,0)} = ${fmt(mem.phiVc,2)} kN`);
+  if(mem.phiVs>0){
+    L.push(`   전단철근 : ${_esc(mem.shear.dia)} @ ${f0(mem.shear.sx)}(가로)×${f0(mem.shear.sy)}(세로) mm`);
+    L.push(`   Av = ab·1000/sx = ${fmt(mem.ab,1)}×1000/${f0(mem.shear.sx)} = ${fmt(mem.Av,1)} mm²/m`);
+    L.push('   φVs = φv·Av·fy·d/sy');
+    L.push(`       = 0.75×${fmt(mem.Av,1)}×${fmt(fy,0)}×${fmt(d,0)}/${f0(mem.shear.sy)} = ${fmt(mem.phiVs,2)} kN`
+       + (mem.phiVsCapped?`  (Vs 상한 ${fmt(mem.phiVsMax,2)} 적용)`:''));
+    L.push(`   φVn = φVc + φVs = ${fmt(mem.phiVc,2)} + ${fmt(mem.phiVs,2)} = ${fmt(mem.phiVn,2)} kN`);
+    L.push(`       φVn = ${fmt(mem.phiVn,2)} ${mem.Vn_ok?'≥':'<'} Vu = ${fmt(mem.Vu,2)}   ${_J(mem.Vn_ok)}`);
+    if(seis) L.push(`   [지진] φVn = ${fmt(mem.phiVn,2)} ${mem.Vne_ok?'≥':'<'} Vue = ${fmt(mem.Vue,2)}   ${_J(mem.Vne_ok)}`);
+  } else {
+    L.push(`   φVn = φVc = ${fmt(mem.phiVc,2)} kN (전단철근 미입력, φVs=0)`);
+    L.push(`       φVn = ${fmt(mem.phiVc,2)} ${mem.Vn_ok?'≥':'<'} Vu = ${fmt(mem.Vu,2)}   ${_J(mem.Vn_ok)}`);
+    if(seis) L.push(`   [지진] φVn = ${fmt(mem.phiVc,2)} ${mem.Vne_ok?'≥':'<'} Vue = ${fmt(mem.Vue,2)}   ${_J(mem.Vne_ok)}`);
   }
-  return `<details class="calc"><summary>철근량 산정 과정 (강도설계법)</summary><pre class="calc-text">${L.join('\n')}</pre></details>`;
+  return `<details class="calc"><summary>철근량산정근거보기</summary><pre class="calc-text">${L.join('\n')}</pre></details>`;
 }
 
+// 항상 표시되는 값 대입 강도식 요약 (상세 유도는 철근량산정근거보기 토글)
+function strengthEq(mem, R){
+  const d=mem.d, a=mem.a, b=mem.b, As=mem.As, fy=R.fy, fck=R.fck;
+  let x=eqrow('설계휨강도 φMn = φf·As·fy·(d − a/2)',
+    `\\phi M_n=0.85\\times${fmt(As,1)}\\times${fmt(fy,0)}\\times\\!\\left(${fmt(d,0)}-\\tfrac{${fmt(a,2)}}{2}\\right)=${fmt(mem.phiMn,2)}\\,kN\\!\\cdot\\!m`);
+  if(mem.phiVs>0){
+    x+=eqrow('콘크리트 전단강도 φVc = φv·(1/6)·√fck·b·d',
+      `\\phi V_c=0.75\\times\\tfrac{1}{6}\\sqrt{${fmt(fck,0)}}\\times${fmt(b,0)}\\times${fmt(d,0)}=${fmt(mem.phiVc,2)}\\,kN`);
+    x+=eqrow(`전단철근 강도 φVs = φv·A<sub>v</sub>·fy·d/s<sub>y</sub>  (${mem.shear.dia} @${f0(mem.shear.sx)}×${f0(mem.shear.sy)}, A<sub>v</sub>=${fmt(mem.Av,1)} mm²/m)`,
+      `\\phi V_s=0.75\\times${fmt(mem.Av,1)}\\times${fmt(fy,0)}\\times${fmt(d,0)}/${f0(mem.shear.sy)}=${fmt(mem.phiVs,2)}\\,kN`
+      + (mem.phiVsCapped?`\\;(\\text{상한 적용})`:''));
+    x+=eqrow('설계전단강도 φVn = φVc + φVs',
+      `\\phi V_n=${fmt(mem.phiVc,2)}+${fmt(mem.phiVs,2)}=${fmt(mem.phiVn,2)}\\,kN`);
+  } else {
+    x+=eqrow('설계전단강도 φVc = φv·(1/6)·√fck·b·d',
+      `\\phi V_c=0.75\\times\\tfrac{1}{6}\\sqrt{${fmt(fck,0)}}\\times${fmt(b,0)}\\times${fmt(d,0)}=${fmt(mem.phiVc,2)}\\,kN`);
+  }
+  return x;
+}
+
+/* ===== NG 시 같은 간격 유지하며 OK되는 직경 추천 + 적용 ===== */
+// 주철근(휨·철근비) : 본수·간격 고정, 직경만 변화시켜 평가
+function evalMain(dia, cnt, s, mem, R){
+  const b=mem.b, d=mem.d, fy=R.fy, fck=R.fck;
+  const As = cnt*barArea('D'+dia)*1000/s;
+  const a = As*fy/(0.85*fck*b);
+  const phiMn = 0.85*As*fy*(d-a/2)/1e6;
+  const rho = As/(b*d);
+  const minReq = mem.Mue!=null ? Math.max(mem.minS.rmin, mem.minSe.rmin) : mem.minS.rmin;
+  const mnOk = phiMn>mem.Mu && (mem.Mue==null || phiMn>mem.Mue);
+  return { As, phiMn, rho, ok: mnOk && rho<R.rho_max && rho>minReq };
+}
+function recMainDia(mem, R, cnt, s){ for(const dd of STD_BARS){ if(evalMain(dd,cnt,s,mem,R).ok) return dd; } return null; }
+// 전단철근 : 전단 간격(sx,sy) 고정, 직경만 변화
+function evalShear(dia, sx, sy, mem, R){
+  const b=mem.b, d=mem.d, fy=R.fy, fck=R.fck;
+  const Av=barArea('D'+dia)*1000/sx;
+  let phiVs=0.75*Av*fy*d/sy/1e3;
+  const phiVsMax=0.75*(2/3)*Math.sqrt(fck)*b*d/1e3;
+  if(phiVs>phiVsMax) phiVs=phiVsMax;
+  const dem=Math.max(mem.Vu, mem.Vue==null?0:mem.Vue);
+  return { phiVn: mem.phiVc+phiVs, ok: mem.phiVc+phiVs>dem };
+}
+function recShearDia(mem, R, sx, sy){ for(const dd of STD_BARS){ if(evalShear(dd,sx,sy,mem,R).ok) return dd; } return null; }
+// 추천 안내 + 적용 버튼 HTML
+function recommendRow(key, mem, R){
+  const cnt = String(mem.bar).split('+').length, s = mem.s;
+  const curDia = (String(mem.bar).match(/\d+/)||['?'])[0];
+  const flexNG = !mem.Mn_ok || mem.Mne_ok===false || !mem.rho_ok || !mem.min_ok || mem.mine_ok===false;
+  const shearNG = !mem.Vn_ok || mem.Vne_ok===false;
+  if(!flexNG && !shearNG) return '';
+  let items='';
+  if(flexNG){
+    const dd = recMainDia(mem, R, cnt, s);
+    const cur = `D${curDia}${cnt>1?'×'+cnt+'본':''} @${f0(s)}`;
+    if(dd!=null) items+=`<div><span class="g">휨·철근비 N.G</span> (현재 ${cur}) → 같은 간격 <b>D${dd}${cnt>1?'×'+cnt+'본':''}</b> 추천 <button class="recbtn" onclick="applyDia('${key}',${dd},${cnt})">적용</button></div>`;
+    else items+=`<div><span class="g">휨·철근비 N.G</span> (현재 ${cur}) → D32${cnt>1?'×'+cnt+'본':''}로도 부족: 본수↑ 또는 단면 증가 필요</div>`;
+  }
+  if(shearNG){
+    const sx=Number(STATE[key+'ShearSx'])||200, sy=Number(STATE[key+'ShearSy'])||200;
+    const dd = recShearDia(mem, R, sx, sy);
+    if(dd!=null) items+=`<div><span class="g">전단 N.G</span> (φVn=${f2(mem.phiVn)} &lt; Vu) → 전단철근 <b>D${dd} @${f0(sx)}×${f0(sy)}</b> 추천 <button class="recbtn" onclick="applyShear('${key}',${dd},${sx},${sy})">적용</button></div>`;
+    else items+=`<div><span class="g">전단 N.G</span> → 전단철근 D32 @${f0(sx)}×${f0(sy)}로도 부족: 전단 간격↓ 또는 단면 증가 필요</div>`;
+  }
+  return `<div class="rec">🔧 추천 ${items}</div>`;
+}
+// 적용: 입력값 변경 후 재빌드
+function applyDia(key, dia, cnt){
+  STATE[key+'MainD'] = Array(cnt).fill('D'+dia).join('+');
+  buildInputs(); render();
+}
+function applyShear(key, dia, sx, sy){
+  STATE[key+'ShearD'] = 'D'+dia;
+  STATE[key+'ShearSx'] = sx; STATE[key+'ShearSy'] = sy;
+  buildInputs(); render();
+}
 function render(){
   const I=STATE, R=calc(I);
   let h='';
@@ -1089,12 +1254,15 @@ function render(){
   /* ============ 부재설계 공통 ============ */
   h+=`<div class="sec">6~8. 부재 설계 (RC, φ<sub>f</sub>=0.85, φ<sub>v</sub>=0.75)</div>`;
   h+=eqrow('설계 강도식 (SI)',
-    `\\phi M_n=\\phi_f A_s f_y\\!\\left(d-\\tfrac{a}{2}\\right),\\ a=\\tfrac{A_s f_y}{0.85f_{ck}b};\\quad \\phi V_c=\\phi_v\\tfrac{1}{6}\\sqrt{f_{ck}}\\,b\\,d`,
-    `ρb=${f4(R.rho_b)} , ρmax=0.75ρb=${f4(R.rho_max)} , 온도철근비 ρmin=${f4(R.tempRhoMin)}`);
+    `\\phi M_n=\\phi_f A_s f_y\\!\\left(d-\\tfrac{a}{2}\\right),\\ a=\\tfrac{A_s f_y}{0.85f_{ck}b};\\quad \\phi V_n=\\phi V_c+\\phi V_s=\\phi_v\\tfrac{1}{6}\\sqrt{f_{ck}}\\,b\\,d+\\phi_v\\tfrac{A_v f_y d}{s_y}`,
+    `ρb=${f4(R.rho_b)} , ρmax=0.75ρb=${f4(R.rho_max)} , 온도철근비 ρmin=${f4(R.tempRhoMin)} , 전단철근 미입력시 φVs=0`);
 
-  function memberSec(title, no, mem, loads){
+  // 전단 설계강도 표시: 전단철근 있으면 φVn(=φVc+φVs), 없으면 φVc
+  const vCap = mem => mem.phiVs>0 ? `φVn=${f2(mem.phiVn)} kN` : `φVc=${f2(mem.phiVc)} kN`;
+  function memberSec(title, no, mem, loads, key){
     let x=`<div class="sub">${no} ${title}</div>`;
     x+=`<div class="note">사용철근 ${mem.bar} @${f0(mem.s)} (공칭단면적 ${fmt(mem.Abar,1)} mm²) , 유효깊이 d = ${f0mm(mem.d)} mm , As = ${f0(mem.As)} mm²/m , ρ = ${f4(mem.rho)}</div>`;
+    x+=strengthEq(mem, R);
     x+=`<table class="t"><tr><th>검토항목</th><th>설계강도</th><th>소요값</th><th>판정</th></tr>`;
     loads.forEach(ld=>{ x+=`<tr><td class="l">${ld.name}</td><td>${ld.cap}</td><td>${ld.dem}</td>`+
       `<td class="c"><span class="badge ${ld.ok?'ok':'ng'}">${ld.ok?'O.K':'N.G'}</span></td></tr>`; });
@@ -1102,22 +1270,23 @@ function render(){
     // 최대/최소 철근비
     x+=checkRes(mem.rho_ok, `ρ = ${f4(mem.rho)}`, mem.rho_ok?'<':'>', `ρmax = ${f4(R.rho_max)} (최대철근비)`);
     x+=checkRes(mem.min_ok, `ρ = ${f4(mem.rho)}`, mem.min_ok?'>':'<', `ρmin = ${f4(mem.minS.rmin)} (최소철근비)`);
+    x+=recommendRow(key, mem, R);
     x+=rebarProcess(title.replace(/\s*설계$/,''), mem, R);
     return x;
   }
   // 뒷굽
   h+=memberSec('뒷굽판(heel) 설계','6.',R.heel,[
     {name:'휨모멘트 φMn > Mu', cap:`φMn=${f2(R.heel.phiMn)} kN·m`, dem:`Mu=${f2(R.Mu_heel)}`, ok:R.heel.Mn_ok},
-    {name:'전단 φVc > Vu', cap:`φVc=${f2(R.heel.phiVc)} kN`, dem:`Vu=${f2(R.Vu_heel)}`, ok:R.heel.Vn_ok},
-  ]);
+    {name:'전단 φVn > Vu', cap:vCap(R.heel), dem:`Vu=${f2(R.Vu_heel)}`, ok:R.heel.Vn_ok},
+  ],'heel');
   h+=checkRes(R.heelTemp_ok, `수평 온도철근비 ρ=${f4(R.heelTempRho)}`, R.heelTemp_ok?'>':'<', `ρmin=${f4(R.tempRhoMin)}`);
   // 앞굽
   h+=memberSec('앞굽판(toe) 설계','7.',R.toe,[
     {name:'휨(상시) φMn > Mu', cap:`φMn=${f2(R.toe.phiMn)} kN·m`, dem:`Mu=${f2(R.Mu_toe)}`, ok:R.toe.Mn_ok},
     {name:'휨(지진) φMn > Mue', cap:`φMn=${f2(R.toe.phiMn)} kN·m`, dem:`Mue=${f2(R.Mu_toee)}`, ok:R.toe.Mne_ok},
-    {name:'전단(상시) φVc > Vu', cap:`φVc=${f2(R.toe.phiVc)} kN`, dem:`Vu=${f2(R.Vu_toe)}`, ok:R.toe.Vn_ok},
-    {name:'전단(지진) φVc > Vue', cap:`φVc=${f2(R.toe.phiVc)} kN`, dem:`Vue=${f2(R.Vu_toee)}`, ok:R.toe.Vne_ok},
-  ]);
+    {name:'전단(상시) φVn > Vu', cap:vCap(R.toe), dem:`Vu=${f2(R.Vu_toe)}`, ok:R.toe.Vn_ok},
+    {name:'전단(지진) φVn > Vue', cap:vCap(R.toe), dem:`Vue=${f2(R.Vu_toee)}`, ok:R.toe.Vne_ok},
+  ],'toe');
   h+=checkRes(R.toeTemp_ok, `수평 온도철근비 ρ=${f4(R.toeTempRho)}`, R.toeTemp_ok?'>':'<', `ρmin=${f4(R.tempRhoMin)}`);
   // 벽체
   h+=`<div class="sub">8. 벽체(stem) 설계</div>`;
@@ -1125,20 +1294,18 @@ function render(){
     `V_u=1.7P_{ah}+2.15P_{ah,s},\\quad M_u=1.7P_{ah}\\tfrac{H_a}{3}+2.15P_{ah,s}\\tfrac{H_a}{2}`,
     `Ha=${f2(R.Ha)} , twall=${f2(R.twall)} , Vu=${f2(R.Vu_wall)} kN , Mu=${f2(R.Mu_wall)} kN·m`);
   h+=`<div class="note">사용철근 ${R.wall.bar} @${f0(R.wall.s)} (공칭단면적 ${fmt(R.wall.Abar,1)} mm²) , 유효깊이 d = ${f0mm(R.wall.d)} mm , As = ${f0(R.wall.As)} mm²/m , ρ = ${f4(R.wall.rho)}</div>`;
+  h+=strengthEq(R.wall, R);
   h+=`<table class="t"><tr><th>검토항목</th><th>설계강도</th><th>소요값</th><th>판정</th></tr>`;
   [['휨(상시) φMn>Mu',`φMn=${f2(R.wall.phiMn)} kN·m`,`Mu=${f2(R.Mu_wall)}`,R.wall.Mn_ok],
    ['휨(지진) φMn>Mue',`φMn=${f2(R.wall.phiMn)} kN·m`,`Mue=${f2(R.Mu_walle)}`,R.wall.Mne_ok],
-   ['전단(상시) φVc>Vu',`φVc=${f2(R.wall.phiVc)} kN`,`Vu=${f2(R.Vu_wall)}`,R.wall.Vn_ok],
-   ['전단(지진) φVc>Vue',`φVc=${f2(R.wall.phiVc)} kN`,`Vue=${f2(R.Vu_walle)}`,R.wall.Vne_ok],
+   ['전단(상시) φVn>Vu',vCap(R.wall),`Vu=${f2(R.Vu_wall)}`,R.wall.Vn_ok],
+   ['전단(지진) φVn>Vue',vCap(R.wall),`Vue=${f2(R.Vu_walle)}`,R.wall.Vne_ok],
   ].forEach(r=>{ h+=`<tr><td class="l">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="c"><span class="badge ${r[3]?'ok':'ng'}">${r[3]?'O.K':'N.G'}</span></td></tr>`;});
   h+=`</table>`;
   h+=checkRes(R.wall.rho_ok, `ρ=${f4(R.wall.rho)}`, R.wall.rho_ok?'<':'>', `ρmax=${f4(R.rho_max)}`);
+  h+=recommendRow('wall', R.wall, R);
   h+=rebarProcess('벽체(stem)', R.wall, R);
   h+=checkRes(R.wallTemp_ok, `수평 온도철근비 ρ=${f4(R.wallTempRho)}`, R.wallTemp_ok?'>':'<', `ρmin=${f4(R.tempRhoMin)}`);
-
-  h+=`<div class="note" style="margin-top:24px;border-top:1px solid var(--line);padding-top:10px">
-    ※ 본 계산서는 엑셀 '수정' 시트의 수식을 SI단위로 이식하여 자동 산정되었습니다.
-    안정검토(전도·지지력·활동)는 엑셀과 정합 검증되었으며, 부재설계는 KDS 콘크리트 강도설계법(SI)에 따릅니다.</div>`;
 
   document.getElementById('doc').innerHTML=h;
   // N 계수 입력칸 값 동기화
@@ -1153,6 +1320,14 @@ function syncN(R){
     if(map[cell.textContent]!==undefined){ const inp=row.querySelector('input'); if(inp&&inp.disabled) inp.value=fmt(map[cell.textContent],2); }
   });
 }
+
+/* 인쇄 시 모든 접힘(철근량산정근거 등) 펼침, 인쇄 후 원상복구 */
+window.addEventListener('beforeprint', ()=>{
+  document.querySelectorAll('details.calc').forEach(d=>{ d.dataset.wasOpen=d.open?'1':'0'; d.open=true; });
+});
+window.addEventListener('afterprint', ()=>{
+  document.querySelectorAll('details.calc').forEach(d=>{ d.open = d.dataset.wasOpen==='1'; });
+});
 
 /* 초기화 */
 function boot(){ buildInputs(); render(); }

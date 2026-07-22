@@ -57,6 +57,10 @@
     baseHorD2: 'D22+D22', baseHorS2: 300,    // 저판 수평 하
     toeMainD: 'D22+D22', toeMainS: 300,      // 앞굽 주철근
     toeHorD: 'D22+D22', toeHorS: 300,        // 앞굽 수평
+    // 1.8 전단철근 (스터럽) — 직경 '없음'이면 φVs=0. Av=ab·1000/sx, φVs=φv·Av·fy·d/sy
+    wallShearD: '없음', wallShearSx: 200, wallShearSy: 200,  // 벽체 전단철근
+    heelShearD: '없음', heelShearSx: 200, heelShearSy: 200,  // 뒷굽 전단철근
+    toeShearD:  '없음', toeShearSx: 200,  toeShearSy: 200,   // 앞굽 전단철근
   };
 
   // 표.2 내부마찰각에 따른 지지력계수 (Nc는 f1, Nr은 f1, Nq는 f)
@@ -289,15 +293,28 @@
     const rho_b = 0.85*fck*beta1*600/(fy*(600+fy));
     const rho_max = 0.75*rho_b;
     R.beta1=beta1; R.rho_b=rho_b; R.rho_max=rho_max; R.fck=fck; R.fy=fy;
-    // 부재 설계 헬퍼: d[m], 철근표기 bar('D13'/'D13+D13'), 간격 s[mm]
-    function member(d_m, bar, s, Mu, Mue, Vu, Vue) {
+    // 전단철근 입력 → member() 전달용 객체 (직경 '없음'이면 null)
+    const shr = p => { const dd=I[p+'ShearD']; return (dd&&dd!=='없음'&&barArea(dd)>0)? {dia:dd, sx:g(p+'ShearSx'), sy:g(p+'ShearSy')} : null; };
+    // 부재 설계 헬퍼: d[m], 철근표기 bar('D13'/'D13+D13'), 간격 s[mm], shear{dia,sx,sy}
+    function member(d_m, bar, s, Mu, Mue, Vu, Vue, shear) {
       const b = 1000, d = d_m*1000;                 // mm
       const Abar = barArea(bar);                     // 공칭단면적(간격당) mm²
       const As = Abar*1000/s;                        // 사용철근량 mm²/m
       const rho = As/(b*d);
       const a = As*fy/(0.85*fck*b);                  // mm
       const phiMn = 0.85*As*fy*(d - a/2)/1e6;        // kN·m
-      const phiVc = 0.75*(1/6)*sqrt(fck)*b*d/1e3;     // kN
+      const phiVc = 0.75*(1/6)*sqrt(fck)*b*d/1e3;     // kN (콘크리트 전단강도)
+      // 전단철근 기여 (KDS 강도설계법: Vs = Av·fy·d/s), Av = 1m폭당 전단철근 단면적
+      let Av=0, phiVs=0, ab=0;
+      if (shear && shear.dia && shear.sx>0 && shear.sy>0) {
+        ab = barArea(shear.dia);                     // 전단철근 1가닥 공칭단면적 mm²
+        Av = ab*1000/shear.sx;                       // mm²/m (가로간격 sx당 다리수 환산)
+        phiVs = 0.75*Av*fy*d/shear.sy/1e3;           // kN
+      }
+      const phiVsMax = 0.75*(2/3)*sqrt(fck)*b*d/1e3;  // Vs 상한 (KDS)
+      const phiVsCapped = phiVs > phiVsMax;
+      if (phiVsCapped) phiVs = phiVsMax;
+      const phiVn = phiVc + phiVs;                    // 설계전단강도 φVn = φVc + φVs
       // 최소철근비
       function rmin(M) {
         const Rn = M*1e6/(0.85*b*d*d);               // MPa
@@ -306,10 +323,11 @@
         const r1 = 0.25*sqrt(fck)/fy, r2 = 1.4/fy, r3 = 4/3*rreq;
         return { Rn, rreq, r1, r2, r3, rmin: Math.min(Math.max(r1,r2), r3) };
       }
-      const out = { d, b, bar, Abar, s, As, rho, a, phiMn, phiVc,
+      const out = { d, b, bar, Abar, s, As, rho, a, phiMn, phiVc, phiVs, phiVn, Av, ab,
+        shear: (shear&&phiVs>0)? shear : null, phiVsMax, phiVsCapped,
         rho_ok: rho < rho_max,
         Mn_ok: phiMn > Mu, Mne_ok: Mue==null ? null : phiMn > Mue,
-        Vn_ok: phiVc > Vu, Vne_ok: Vue==null ? null : phiVc > Vue,
+        Vn_ok: phiVn > Vu, Vne_ok: Vue==null ? null : phiVn > Vue,
         Mu, Mue, Vu, Vue };
       out.minS = rmin(Mu);
       out.min_ok = rho > out.minS.rmin;
@@ -345,7 +363,7 @@
     Vu_heel += PsHeel;  // 표면재하 전단에는 포함(엑셀 E530), 모멘트에는 미포함(G530)
     R.PsHeel=PsHeel; R.Vu_heel=Vu_heel; R.Mu_heel=Mu_heel;
     const d_heel = J85 + J87 + HE - dt;
-    R.heel = member(d_heel, I.heelMainD, g('heelMainS'), Mu_heel, null, Vu_heel, null);
+    R.heel = member(d_heel, I.heelMainD, g('heelMainS'), Mu_heel, null, Vu_heel, null, shr('heel'));
     // 뒷굽 수평 온도철근비
     const dH = (J85+J87+J87)/2 - dt;
     R.heelTempRho = barArea(I.baseHorD1)/(g('baseHorS1')*dH*1000) + barArea(I.baseHorD2)/(g('baseHorS2')*dH*1000);
@@ -385,7 +403,7 @@
     const Mu_toee = toe5e*arm5 + toe6e*arm6e - sumCMe;
     R.Vu_toee=Vu_toee; R.Mu_toee=Mu_toee;
     const d_toe = B85 + B87 - dt;
-    R.toe = member(d_toe, I.toeMainD, g('toeMainS'), Mu_toe, Mu_toee, Vu_toe, Vu_toee);
+    R.toe = member(d_toe, I.toeMainD, g('toeMainS'), Mu_toe, Mu_toee, Vu_toe, Vu_toee, shr('toe'));
     const dT = (B87+B85+B87)/2 - dt;
     R.toeTempRho = barArea(I.toeHorD)/(g('toeHorS')*dT*1000) + barArea(I.baseHorD2)/(g('baseHorS2')*dT*1000);
     R.toeTemp_ok = R.toeTempRho > R.tempRhoMin;
@@ -409,7 +427,7 @@
     const Mu_walle = 1.0*Pah_walle*Ha/2;
     R.Vu_wall=Vu_wall; R.Vu_walle=Vu_walle; R.Mu_wall=Mu_wall; R.Mu_walle=Mu_walle;
     const d_wall = twall - dtw;
-    R.wall = member(d_wall, I.wallMainD, g('wallMainS'), Mu_wall, Mu_walle, Vu_wall, Vu_walle);
+    R.wall = member(d_wall, I.wallMainD, g('wallMainS'), Mu_wall, Mu_walle, Vu_wall, Vu_walle, shr('wall'));
     const dW = twall - dtw;
     R.wallTempRho = barArea(I.wallHorD2)/(g('wallHorS2')*dW*1000) + barArea(I.wallHorD1)/(g('wallHorS1')*dW*1000);
     R.wallTemp_ok = R.wallTempRho > R.tempRhoMin;
